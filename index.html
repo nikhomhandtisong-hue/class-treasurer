@@ -253,7 +253,28 @@ div#rp{display:none}
   if(D)render();
 })();
 </script>
+
 <style>
+.box.pin{
+  position:relative;overflow:hidden;
+  background:linear-gradient(155deg,#1b113d 0%,#33196b 52%,#5b1d68 100%) !important;
+  color:#fff !important;border:2px solid #f7c948 !important;border-radius:22px !important;
+  padding:18px !important;box-shadow:0 14px 34px #00000099,0 0 0 1px #f7c94844 inset,0 0 24px #f7c94833 !important;
+}
+.box.pin::before{
+  content:"";position:absolute;inset:-40% -20% auto auto;width:220px;height:220px;
+  background:radial-gradient(circle,#f7c94838 0%,transparent 70%);pointer-events:none;
+}
+.box.pin b{color:#ffe07d !important;font-size:2.15rem !important;letter-spacing:-.5px;text-shadow:0 2px 14px #f7c94855}
+.pin-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pin-pct{background:linear-gradient(90deg,#f7c948,#ffdf85);color:#1d1238;border-radius:999px;padding:3px 11px;font-size:.82rem;font-weight:800;box-shadow:0 4px 12px #f7c94844}
+.pin-bar{position:relative;height:14px;background:#ffffff1c;border:1px solid #ffffff2e;border-radius:999px;overflow:hidden;margin:12px 0 8px}
+.pin-bar i{display:block;height:100%;background:linear-gradient(90deg,#f7c948 0%,#a3e635 55%,#34d399 100%);border-radius:999px;box-shadow:0 0 14px #34d39988;transition:width .4s ease}
+.pin-sub{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:.88rem;color:#f3e8ff}
+.pin-rem{color:#fde68a;font-weight:700}
+.box.pin button{background:#ffffff1c;color:#fff;border:1px solid #f7c94888;border-radius:12px;padding:7px 13px;font-weight:700;backdrop-filter:blur(6px)}
+.box.pin button:active{transform:scale(.97)}
+
 .card-preview{border-radius:18px;padding:20px;color:#fff;text-align:center;margin:12px 0;box-shadow:0 10px 24px #0005}
 .theme-birthday{background:linear-gradient(135deg,#6d35d4,#ec4899)}
 .theme-newyear{background:linear-gradient(135deg,#0b0a26,#6d35d4,#f59e0b)}
@@ -262,75 +283,51 @@ div#rp{display:none}
 .theme-cheer{background:linear-gradient(135deg,#0f766e,#2563eb)}
 .theme-custom{background:linear-gradient(135deg,#1e1b4b,#7e22ce)}
 </style>
+
 <script>
 (()=>{
-  const subEl=document.getElementById("ny-sub"), ogDesc=document.querySelector('meta[property="og:description"]');
-  function syncHeader(){
-    const t=(typeof D!=="undefined"&&D?.nySub)||"Wishing you joy, luck and success! ✨";
-    if(subEl)subEl.textContent=t;
-    if(ogDesc)ogDesc.setAttribute("content",t);
-    const hdr=document.querySelector("header");
-    if(hdr&&!document.getElementById("btn-make-card")){
-      const b=document.createElement("button");
-      b.type="button";b.id="btn-make-card";b.textContent="🎨 สร้างการ์ดอวยพร";
-      b.style.cssText="margin-top:8px;background:#f7c94822;color:#f7c948;border:1px solid #f7c94888;border-radius:99px;padding:4px 12px;font-size:.85rem";
-      b.onclick=openCardCreator;
-      hdr.appendChild(b);
-    }
-  }
-  function openCardCreator(){
-    document.getElementById("card-maker")?.remove();
-    const students=(typeof D!=="undefined"&&Array.isArray(D?.students))?D.students.slice().sort((a,b)=>a.n-b.n):[];
-    const meObj=students.find(s=>typeof me!=="undefined"&&s.id===me);
-    const box=document.createElement("div");
-    box.id="card-maker";
-    box.style.cssText="position:fixed;inset:0;z-index:80;background:#000c;overflow:auto;padding:16px";
-    box.innerHTML=`<div class="box" style="max-width:480px;margin:4vh auto">
-      <div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">🎨 สร้างการ์ดอวยพร</h3><button type="button" id="cm-close">✖</button></div>
-      <label style="display:block;margin-top:10px">ธีมการ์ด</label>
-      <select class="wide" id="cm-theme">
-        <option value="birthday">🎂 วันเกิด (คงระบบเดิม)</option>
-        <option value="newyear">🎆 ปีใหม่ 2027</option>
-        <option value="christmas">🎄 คริสต์มาส</option>
-        <option value="valentine">💘 วาเลนไทน์</option>
-        <option value="cheer">🌟 ให้กำลังใจ / ขอบคุณ</option>
-        <option value="custom">✨ กำหนดเอง</option>
-      </select>
-      <input class="wide" id="cm-custom-title" placeholder="ชื่อธีมเอง" style="display:none;margin-top:6px">
-      <label style="display:block;margin-top:8px">ถึงใคร</label>
-      ${students.length?`<select class="wide" id="cm-to"><option value="">-- พิมพ์เอง --</option>${students.map(s=>`<option value="${esc(s.name)}">${s.n}. ${esc(s.name)}</option>`).join("")}</select>`:""}
-      <input class="wide" id="cm-to-text" placeholder="ชื่อผู้รับ" value="${esc(students[0]?.name||"")}" style="margin-top:6px">
-      <input class="wide" id="cm-from" placeholder="จากใคร" value="${esc(meObj?.name||"")}" style="margin-top:6px">
-      <textarea class="wide" id="cm-msg" rows="3" maxlength="200" style="margin-top:6px">ขอให้มีความสุข สมหวังทุกอย่างนะ 🎉</textarea>
-      <div id="cm-preview" class="card-preview theme-birthday"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-        <button type="button" class="main" id="cm-copy">📋 คัดลอกข้อความ</button>
-        <button type="button" id="cm-save-wish">💌 ส่งขึ้นกระดานคำอวยพร</button>
+  const bdays=firebase.firestore().collection("birthdays");
+  const M="มกราคม กุมภาพันธ์ มีนาคม เมษายน พฤษภาคม มิถุนายน กรกฎาคม สิงหาคม กันยายน ตุลาคม พฤศจิกายน ธันวาคม".split(" ");
+  let bdCache=null;
+
+  const num=s=>Number(String(s||"").replace(/[^\d.]/g,""))||0;
+  function upgradePin(){
+    const pin=document.querySelector("#app .box.pin");
+    if(!pin||pin.querySelector(".pin-bar"))return;
+    const raw=pin.textContent||"";
+    const m=raw.match(/([\d,]+(?:\.\d+)?)\s*บาท/);
+    if(!m)return;
+    const got=num(m[1]);
+    const goal=Number(typeof D!=="undefined"&&(D?.fundGoal||D?.projects?.find(o=>o.id===D?.pinnedId)?.goal))||0;
+    const pct=goal>0?Math.max(0,Math.min(100,Math.round((got/goal)*100))):null;
+    const remPct=pct!==null?Math.max(0,100-pct):null;
+    const remAmt=goal>0?Math.max(0,goal-got):null;
+    const cashMatch=raw.match(/เงินสด\s*([\d,]+)/), bankMatch=raw.match(/บัญชี\s*([\d,]+)/);
+    const title=(raw.split(m[0])[0]||"ปักหมุด").replace(/^📌\s*/,"").trim();
+    const btns=[...pin.querySelectorAll("button")];
+    const firstLine=pin.innerHTML.split("<br>")[0]||`📌 ${esc(title)}`;
+    const extra=[...pin.querySelectorAll("small")].map(x=>x.outerHTML).join("");
+    pin.innerHTML=`
+      <div class="pin-top"><span>${firstLine}</span><span class="pin-pct">${pct!==null?`ครบ ${pct}% · ขาดอีก ${remPct}%`:"ตั้งเป้าเพื่อดู %"}</span></div>
+      <b>${m[1]} บาท</b>
+      <div class="pin-bar"><i style="width:${pct??0}%"></i></div>
+      <div class="pin-sub">
+        <span>💵 เงินสด ${cashMatch?cashMatch[1]:"0"} · 📲 บัญชี ${bankMatch?bankMatch[1]:"0"}</span>
+        <span class="pin-rem">${goal>0?`ขาดอีก ${remAmt.toLocaleString("th-TH")} บาท (เป้า ${goal.toLocaleString("th-TH")})`:""}</span>
       </div>
-    </div>`;
-    document.body.appendChild(box);
-    const th=box.querySelector("#cm-theme"),ct=box.querySelector("#cm-custom-title"),sel=box.querySelector("#cm-to"),toT=box.querySelector("#cm-to-text"),fr=box.querySelector("#cm-from"),mg=box.querySelector("#cm-msg"),pv=box.querySelector("#cm-preview");
-    const labels={birthday:"🎂 Happy Birthday",newyear:"🎆 Happy New Year 2027",christmas:"🎄 Merry Christmas",valentine:"💘 Happy Valentine's Day",cheer:"🌟 ส่งกำลังใจให้นะ"};
-    const draw=()=>{
-      ct.style.display=th.value==="custom"?"":"none";
-      pv.className="card-preview theme-"+th.value;
-      const head=th.value==="custom"?(ct.value.trim()||"✨ การ์ดพิเศษ"):labels[th.value];
-      pv.innerHTML=`<div style="font-size:1.2rem;font-weight:800">${esc(head)}</div><div style="margin:6px 0">ถึง <b>${esc(toT.value.trim()||"เพื่อน")}</b></div><div style="font-size:1.05rem">${esc(mg.value.trim()||"")}</div><div style="margin-top:10px;font-size:.85rem;opacity:.9">จาก ${esc(fr.value.trim()||"เพื่อนร่วมห้อง")}</div>`;
-    };
-    sel?.addEventListener("change",()=>{if(sel.value)toT.value=sel.value;draw()});
-    [th,ct,toT,fr,mg].forEach(el=>el?.addEventListener("input",draw));
-    th.addEventListener("change",draw);draw();
-    box.querySelector("#cm-close").onclick=()=>box.remove();
-    box.querySelector("#cm-copy").onclick=()=>navigator.clipboard?.writeText(pv.innerText).then(()=>alert("คัดลอกแล้ว ✅")).catch(()=>alert("คัดลอกไม่สำเร็จ"));
-    box.querySelector("#cm-save-wish").onclick=()=>{
-      const to=toT.value.trim(),from=fr.value.trim(),text=mg.value.trim();
-      if(!to||!from||!text)return alert("กรอกข้อมูลให้ครบก่อนนะ");
-      const d=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
-      firebase.firestore().collection("wishes").add({day:d,to,from,text:`[${th.value}] ${text}`,at:Date.now()}).then(()=>alert("ส่งแล้ว ✅")).catch(()=>alert("ส่งไม่สำเร็จ เช็ก Rules"));
-    };
+      ${extra}
+      <div class="pin-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>`;
+    const act=pin.querySelector(".pin-actions");
+    btns.forEach(b=>act.appendChild(b));
   }
-  window.addEventListener("ny:rendered",syncHeader);
-  syncHeader();
-})();
-</script>
-</body></html>
+
+  async function loadBdays(force=false){
+    if(bdCache&&!force)return bdCache;
+    try{const q=await bdays.get();bdCache={};q.docs.forEach(x=>bdCache[x.id]=x.data());return bdCache;}
+    catch{return null}
+  }
+
+  async function showAllBirthdays(){
+    const got=await loadBdays(true);
+    if(!got)return alert("ดูวันเกิดทั้งหมดไม่ได้ (เช็ก Rules ของ birthdays ให้ allow read: if true;)");
+    const row=(s,day)=>`<div style="display:flex;
