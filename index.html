@@ -35,8 +35,8 @@ button:active,.btn:active{transform:scale(.95);transition:transform .08s}
 .funds button{font-size:.9rem;min-height:64px}
 .cash{background:#1f9d62;color:#fff}.bank{background:#2b78e4;color:#fff}.part{background:#f2b705;color:#222}.skip{opacity:.55}
 img{display:block;max-width:260px;width:100%;margin:8px auto;background:#fff}
-dialog{background:var(--card);color:var(--ink);border:0;border-radius:18px;width:min(94vw,440px)}
-dialog input{width:110px;flex:1}
+dialog{background:var(--card);color:var(--ink);border:0;border-radius:18px;width:min(96vw,780px);max-height:92vh;overflow:auto}
+dialog input[type="number"]{width:110px;flex:1}
 #loading{position:fixed;inset:0;z-index:99;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center}
 #loading div{font-size:3rem;animation:spin 1.2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -49,6 +49,9 @@ dialog input{width:110px;flex:1}
 .b-new{background:#fef3c7;color:#92400e}.b-ack{background:#dbeafe;color:#1e40af}.b-done{background:#dcfce7;color:#166534}.b-rej{background:#fee2e2;color:#991b1b}
 .suggest{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .suggest button{font-size:.82rem;padding:4px 8px;border-radius:999px}
+.sheet-preview{width:100%;max-width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;margin:8px 0}
+.checks{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0;font-size:.9rem}
+.checks label{display:inline-flex;gap:5px;align-items:center}
 #toast{position:fixed;right:14px;bottom:14px;z-index:90;background:#1e1836;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:9px 14px;box-shadow:0 8px 24px rgba(0,0,0,.28);opacity:0;transform:translateY(8px);pointer-events:none;transition:all .2s}
 #toast.show{opacity:1;transform:translateY(0)}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:95;overflow:hidden}
@@ -76,6 +79,13 @@ const canEdit=()=>role==="manager"||role==="staff";
 const isManager=()=>role==="manager";
 const staffPin=()=>String(D.staffPin||DEFAULT_STAFF_PIN);
 const slow=setTimeout(()=>{const t=$("#loadtext");if(t)t.textContent="โหลดนานผิดปกติ เช็กเน็ตแล้วรีเฟรช"},10000);
+
+const SHEET_THEMES={
+  navy:{name:"กรมท่า-ขาว (บัญชีทางการ)",head:"#1e3a5f",headInk:"#ffffff",stripe:"#f4f7fb",border:"#94a3b8",accent:"#1e3a5f",ok:"#166534",warn:"#92400e",bad:"#991b1b"},
+  mono:{name:"เทาอ่อน-ดำ (พิมพ์ชัด)",head:"#27272a",headInk:"#ffffff",stripe:"#f4f4f5",border:"#52525b",accent:"#18181b",ok:"#18181b",warn:"#3f3f46",bad:"#09090b"},
+  mint:{name:"เขียวเงิน-ขาว (คลัง)",head:"#14532d",headInk:"#ffffff",stripe:"#f0fdf4",border:"#86efac",accent:"#15803d",ok:"#166534",warn:"#92400e",bad:"#991b1b"},
+  violet:{name:"ม่วงอ่อน-กรม (ธีมห้อง)",head:"#3b2f63",headInk:"#ffffff",stripe:"#f5f3ff",border:"#c4b5fd",accent:"#4c1d95",ok:"#166534",warn:"#92400e",bad:"#991b1b"}
+};
 
 function chime(type="tap"){
   if(!soundOn)return;
@@ -147,6 +157,196 @@ auth.onAuthStateChanged(u=>{
 async function syncPresence(online,r){
   if(!ready)return;
   const authed=!!auth.currentUser&&auth.currentUser.email===EMAIL;
+  if(!authed)return;
+  D.presence={online,role:online?r:"",at:Date.now()};
+  await ref.set({json:JSON.stringify(D)}).catch(()=>{});
+}
+function presenceText(){
+  const pr=D.presence||{};
+  const fresh=pr.online&&(Date.now()-(pr.at||0)<2*60*1000);
+  if(!fresh)return"ผู้ดูแลออฟไลน์";
+  return pr.role==="manager"?"ผู้จัดการออนไลน์ (1 คน)":"ผู้ดูแลออนไลน์ (1 คน)";
+}
+const isPool=p=>p?.kind==="pool";
+const project=()=>D.projects.find(p=>p.id===cur)||D.projects.find(p=>!p.archived)||D.projects[0];
+function poolTx(pid){return D.pools.filter(x=>x.pid===pid)}
+function poolSum(pid){
+  let c=0,t=0;
+  poolTx(pid).forEach(x=>{const v=x.type==="in"?+x.amt:-+x.amt;x.way==="t"?t+=v:c+=v});
+  return{c,t,total:c+t};
+}
+function projectLedger(pid){
+  return D.ledger.filter(l=>l.pid===pid||(!l.pid&&D.projects[0]?.id===pid));
+}
+function projectSum(o){
+  if(!o)return{c:0,t:0,total:0};
+  if(isPool(o))return poolSum(o.id);
+  let c=0,t=0;
+  o.funds.forEach(f=>{Object.values(o.pay).forEach(m=>{const x=m[f.id];c+=x?.c||0;t+=x?.t||0})});
+  projectLedger(o.id).forEach(l=>{const v=l.type==="out"?-+l.amt:+l.amt;l.way==="t"?t+=v:c+=v});
+  return{c,t,total:c+t};
+}
+function stat(p,s){
+  let paid=0,due=0,need=0;
+  p.funds.forEach(f=>{const x=p.pay[s.id]?.[f.id],n=x?.x?0:f.amt;paid+=val(x);need+=n;due+=Math.max(0,n-val(x))});
+  return{due,c:p.funds.length&&!due?"g":paid?"y":"r",skip:p.funds.length&&!need&&!paid};
+}
+function save(sound="pop"){
+  if(!canEdit()||!ready)return alert("โหมดผู้ชมดูได้อย่างเดียวครับ");
+  if(auth.currentUser&&auth.currentUser.email===EMAIL)D.presence={online:true,role,at:Date.now()};
+  ref.set({json:JSON.stringify(D)}).then(()=>{toast("บันทึกแล้ว");chime(sound)}).catch(e=>alert("บันทึกไม่สำเร็จ: "+e.message));render();
+}
+function matchStudents(query){
+  const q=String(query||"").trim().toLowerCase();
+  if(!q)return[];
+  const numMatch=q.match(/^\d+$/);
+  return D.students.slice().sort((a,b)=>a.n-b.n).filter(s=>{
+    if(numMatch)return s.n===+q;
+    const name=String(s.name||"").toLowerCase();
+    return name.includes(q)||String(s.n)===q;
+  }).slice(0,5);
+}
+function openReportDialog(p){
+  repDraft={name:"",matchedId:"",matchedLabel:"",note:""};
+  dialog(`<b>แจ้งปัญหา / แจ้งยอด</b>
+    <div class="row"><input id="repName" placeholder="พิมพ์ชื่อหรือเลขที่ตัวเอง (ไม่จำเป็นต้องตรง)" value=""></div>
+    <small id="repMatch" style="opacity:.85">พิมพ์ชื่อเพื่อช่วยเดาตัวตนจากรายชื่อในห้อง</small>
+    <div id="repSug" class="suggest"></div>
+    <div class="row"><textarea id="repNote" rows="3" placeholder="เช่น โอนค่าชุดแล้วแต่ยังไม่ขึ้น / ยอดค้างผิด"></textarea></div>`,()=>{
+    const rawName=$("#repName").value.trim();
+    const note=$("#repNote").value.trim();
+    if(!rawName||!note)return alert("กรุณากรอกชื่อและรายละเอียดปัญหา");
+    if(!ready)return alert("ยังโหลดข้อมูลไม่เสร็จ");
+    const matches=matchStudents(rawName);
+    const chosen=repDraft.matchedId?D.students.find(s=>s.id===repDraft.matchedId):matches[0];
+    D.reports.push({
+      id:uid(),pid:p?.id||"",projName:p?.name||"",reporterKey:MY_KEY,name:rawName,
+      matchedStudentId:chosen?chosen.id:"",matchedLabel:chosen?`${chosen.n}. ${chosen.name}`:"",
+      note,status:"new",statusNote:"",date:new Date().toLocaleDateString("th-TH")
+    });
+    ref.set({json:JSON.stringify(D)}).then(()=>{toast("ส่งเรื่องแล้ว");chime("pop")}).catch(e=>alert("ส่งไม่สำเร็จ: "+e.message));
+    render();
+  });
+  const inp=$("#repName"),sug=$("#repSug"),matchEl=$("#repMatch");
+  const paintSug=()=>{
+    const list=matchStudents(inp.value);
+    if(!inp.value.trim()){matchEl.textContent="พิมพ์ชื่อเพื่อช่วยเดาตัวตนจากรายชื่อในห้อง";sug.innerHTML="";return}
+    if(!list.length){matchEl.textContent="ไม่พบชื่อที่ใกล้เคียงในรายชื่อ (จะบันทึกตามที่พิมพ์)";sug.innerHTML="";return}
+    if(!repDraft.matchedId||!list.some(s=>s.id===repDraft.matchedId)){
+      repDraft.matchedId=list[0].id;repDraft.matchedLabel=`${list[0].n}. ${list[0].name}`;
+    }
+    matchEl.textContent=`เดาตัวตน: ${repDraft.matchedLabel} (กดเลือกด้านล่างได้)`;
+    sug.innerHTML=list.map(s=>`<button type="button" class="${repDraft.matchedId===s.id?"on":""}" data-pick="${esc(s.id)}" data-label="${esc(`${s.n}. ${s.name}`)}">${s.n}. ${esc(s.name)}</button>`).join("");
+  };
+  inp.addEventListener("input",()=>{repDraft.matchedId="";repDraft.matchedLabel="";paintSug()});
+  sug.addEventListener("click",e=>{
+    const b=e.target.closest("[data-pick]");if(!b)return;
+    repDraft.matchedId=b.dataset.pick;repDraft.matchedLabel=b.dataset.label;paintSug();
+  });
+}
+function reportBadge(st){
+  if(st==="ack")return'<span class="badge b-ack">รับเรื่องแล้ว</span>';
+  if(st==="done")return'<span class="badge b-done">แก้ไขแล้ว</span>';
+  if(st==="rejected")return'<span class="badge b-rej">ไม่ได้แก้ไข</span>';
+  return'<span class="badge b-new">รอรับเรื่อง</span>';
+}
+function reportsView(){
+  const list=canEdit()?D.reports:D.reports.filter(r=>r.reporterKey===MY_KEY);
+  const items=list.slice().reverse();
+  return`<div class="box">
+    <div class="row" style="justify-content:space-between">
+      <b>แจ้งปัญหา / ติดตามสถานะ ${canEdit()?"(ทั้งหมด)":"(เฉพาะของคุณ)"}</b>
+      <button type="button" data-a="openReport" class="on">แจ้งปัญหา</button>
+    </div>
+    ${items.length?items.map(r=>`<div class="tx">
+      <div>
+        <div><b>${esc(r.name)}</b> ${r.matchedLabel?`<small>· เดาว่า: ${esc(r.matchedLabel)}</small>`:""} ${reportBadge(r.status)}</div>
+        <div>${esc(r.note)}</div>
+        <small>${esc(r.projName||"ทั่วไป")} · ${esc(r.date)}${r.statusNote?` · หมายเหตุ: ${esc(r.statusNote)}`:""}</small>
+      </div>
+      ${canEdit()?`<div class="row" style="margin:0">
+        <button type="button" data-a="repStatus" data-id="${esc(r.id)}" data-st="ack">รับเรื่อง</button>
+        <button type="button" data-a="repStatus" data-id="${esc(r.id)}" data-st="done">แก้ไขแล้ว</button>
+        <button type="button" data-a="repStatus" data-id="${esc(r.id)}" data-st="rejected">ไม่ได้แก้ไข</button>
+        <button type="button" data-a="delrep" data-id="${esc(r.id)}">ลบ</button>
+      </div>`:""}
+    </div>`).join(""):"<p>ยังไม่มีรายการแจ้งปัญหา</p>"}
+  </div>`;
+}
+function renderSummarySheet(p,opts){
+  const canvas=$("#sheetCanvas");if(!canvas||!p)return;
+  const th=SHEET_THEMES[opts.theme]||SHEET_THEMES.navy;
+  const scale=2;
+  const pad=32;
+  const sum=projectSum(p);
+  const stuList=D.students.slice().sort((a,b)=>a.n-b.n);
+  const cols=[];
+  if(opts.showNo)cols.push({k:"no",label:"เลขที่",w:76,align:"center"});
+  if(opts.showName)cols.push({k:"name",label:"ชื่อ-นามสกุล",w:250,align:"left"});
+  if(!isPool(p)&&opts.showFunds)cols.push({k:"funds",label:"รายการกอง / ยอดจ่าย",w:260,align:"left"});
+  if(!isPool(p)&&opts.showWay)cols.push({k:"way",label:"วิธีจ่าย",w:130,align:"center"});
+  if(!isPool(p)&&opts.showStatus)cols.push({k:"status",label:"สถานะ",w:130,align:"center"});
+  if(isPool(p)){
+    cols.push({k:"date",label:"วันที่",w:140,align:"center"});
+    cols.push({k:"note",label:"รายการ",w:340,align:"left"});
+    cols.push({k:"way",label:"วิธี",w:110,align:"center"});
+    cols.push({k:"amt",label:"ยอดเงิน",w:160,align:"right"});
+  }
+  const tableW=Math.max(620,cols.reduce((a,b)=>a+b.w,0));
+  const width=tableW+pad*2;
+
+  const rows=[];
+  if(isPool(p)){
+    poolTx(p.id).forEach(x=>{
+      rows.push({
+        cells:{
+          no:"",name:"",
+          date:x.date||"-",
+          note:x.note||(x.type==="in"?"ฝากเข้า":"ถอนออก"),
+          way:x.way==="t"?"โอน":"เงินสด",
+          amt:(x.type==="in"?"+":"-")+Number(x.amt||0).toLocaleString("th-TH")+" บาท"
+        },
+        tone:x.type==="in"?"ok":"bad"
+      });
+    });
+  }else{
+    stuList.forEach(s=>{
+      const t=stat(p,s);
+      const fundText=p.funds.map(f=>{
+        const x=p.pay[s.id]?.[f.id],v=val(x);
+        if(x?.x)return`${f.name}: ยกเว้น`;
+        return`${f.name}: ${v.toLocaleString("th-TH")}/${f.amt}`;
+      }).join(" | ");
+      const ways=new Set();
+      p.funds.forEach(f=>{const x=p.pay[s.id]?.[f.id];if(x?.c)ways.add("สด");if(x?.t)ways.add("โอน")});
+      const wayText=ways.size?[...ways].join("+"):"-";
+      const stText=t.skip?"ยกเว้น":!t.due?"จ่ายครบ":t.c==="y"?"ไม่ครบ (ขาด "+t.due+")":"ยังไม่จ่าย";
+      rows.push({
+        cells:{no:String(s.n),name:s.name,funds:fundText||"-",way:wayText,status:stText},
+        tone:t.skip?"warn":!t.due?"ok":t.c==="y"?"warn":"bad"
+      });
+    });
+  }
+
+  const rowH=38;
+  const headH=124;
+  const footH=76;
+  const height=pad*2+headH+44+rows.length*rowH+footH;
+  canvas.width=width*scale;
+  canvas.height=height*scale;
+  const ctx=canvas.getContext("2d");
+  ctx.scale(scale,scale);
+
+  ctx.fillStyle="#ffffff";
+  ctx.fillRect(0,0,width,height);
+
+  ctx.fillStyle=th.accent;
+  ctx.font="700 26px 'Noto Sans Thai',sans-serif";
+  ctx.fillText("รายงานสรุปยอดเงินห้องเรียน",pad,pad+28);
+
+  ctx.fillStyle="#334155";
+  ctx.font="600 18px 'Noto Sans Thai',sans-serif";
+  ctx.fillText(`รายการ: ${p.name}   |   วันที่ออกรายงาน: ${new Date().toLocaleDateString("th-TH")}`,pad,rrentUser&&auth.currentUser.email===EMAIL;
   if(!authed)return;
   D.presence={online,role:online?r:"",at:Date.now()};
   await ref.set({json:JSON.stringify(D)}).catch(()=>{});
