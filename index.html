@@ -10,7 +10,23 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="app.js"></script>
-</body>
+</body><script>
+(()=>{
+  const ua=navigator.userAgent;
+  if(!/FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok|musical_ly|; wv\)/i.test(ua))return;
+  const url=location.host+location.pathname,android=/Android/i.test(ua);
+  const link=android?"intent://"+url+"#Intent;scheme=https;package=com.android.chrome;end":"googlechromes://"+url;
+  const box=document.createElement("div");
+  box.style.cssText="position:fixed;inset:0;z-index:999;background:#0f2e22;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center";
+  box.innerHTML=`<h2>🎄 เปิดใน Chrome ก่อนนะ</h2>
+  <a href="${link}" style="background:#f5c451;color:#222;padding:16px 28px;border-radius:16px;font-size:1.3rem;font-weight:700;text-decoration:none">👉 เปิดใน Chrome</a>
+  <p>ถ้ากดแล้วไม่ไป ให้กด ⋯ หรือ ⋮ มุมขวาบน<br>แล้วเลือก "เปิดในเบราว์เซอร์ภายนอก"</p>
+  <small style="text-decoration:underline">เปิดไม่ได้ ขอดูในนี้ก่อน</small>`;
+  box.querySelector("small").onclick=()=>box.remove();
+  document.body.appendChild(box);
+  if(android)location.href=link;
+})();
+</script>
 <script>
 (()=>{
   const d=new Date(),m=d.getMonth(),day=d.getDate();
