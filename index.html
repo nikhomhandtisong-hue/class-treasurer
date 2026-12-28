@@ -180,4 +180,77 @@ document.querySelectorAll(".snow").forEach((x,i)=>x.textContent=["🎆","✨","�
   if(D)render();
 })();
   </script>
+  <script>
+(()=>{
+  const reports=firebase.firestore().collection("reports");
+  let list=[],stop=null;
+  function paint(){
+    document.getElementById("rp")?.remove();
+    const app=document.getElementById("app");
+    if(!D)return;
+    if(!role){app.insertAdjacentHTML("beforeend",'<div class="box" id="rp"><button data-rp="new">🚨 แจ้งปัญหา</button></div>');return}
+    if(list.length)app.insertAdjacentHTML("afterbegin",`<details class="box" id="rp" open style="border-color:#e33"><summary>🔴 มีคนแจ้งปัญหา ${list.length} เรื่อง</summary>${list.map(r=>`<div class="tx"><b>${esc(r.from)}</b>: ${esc(r.text)} <button data-rp="del" data-id="${esc(r.id)}">✅ แก้แล้ว</button></div>`).join("")}</details>`);
+  }
+  function watch(){
+    if(role&&!stop)stop=reports.onSnapshot(s=>{
+      list=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>b.at-a.at);
+      if(list.length)navigator.vibrate?.(200);
+      paint();
+    },()=>{});
+    if(!role&&stop){stop();stop=null;list=[]}
+  }
+  const old=render;
+  render=function(){old();watch();paint()};
+  document.addEventListener("click",e=>{
+    const a=e.target.dataset.rp;
+    if(a==="new")form("🚨 แจ้งปัญหา",[["ชื่อของคุณ","text",D.students.find(s=>s.id===me)?.name||""],["ปัญหาที่เจอ","text"]],(from,text)=>{
+      from=from.slice(0,40);text=text.slice(0,200);
+      reports.add({from,text,at:Date.now()}).then(()=>{
+        if(confirm("ส่งแล้ว ✅ จะส่งเข้า LINE บอกเหรัญญิกด้วยไหม"))
+          location.href="https://line.me/R/msg/text/?"+encodeURIComponent("🚨 แจ้งปัญหาเงินห้อง\n"+from+": "+text);
+      }).catch(()=>alert("ส่งไม่สำเร็จ เช็ก Rules"));
+    });
+    if(a==="del"&&role&&confirm("ปิดเรื่องนี้?"))reports.doc(e.target.dataset.id).delete();
+  });
+  if(D)render();
+})();
+  </script>
+  <style>
+div#rp{display:none}
+#fab{position:fixed;right:12px;bottom:14px;z-index:45;background:#e5383b;color:#fff;border:2px solid #fff;border-radius:99px;box-shadow:0 4px 14px #0008}
+</style>
+<script>
+(()=>{
+  const fab=document.createElement("button");
+  fab.id="fab";fab.textContent="🚨 แจ้ง";
+  document.body.appendChild(fab);
+  const old=render;
+  render=function(){old();fab.style.display=role?"none":""};
+  fab.onclick=()=>{
+    const box=document.createElement("div");
+    box.style.cssText="position:fixed;inset:0;z-index:58;background:#000b;overflow:auto;padding:16px";
+    box.innerHTML=`<div class="box" style="max-width:420px;margin:10vh auto"><h3>🚨 แจ้งเหรัญญิก</h3>
+    <input class="wide" maxlength="40" placeholder="ชื่อของคุณ">
+    <div>${["ฉันจ่ายแล้วนะ","ยอดของฉันผิด","โอนแล้วยังไม่ขึ้น","วันเกิดผิด"].map(t=>`<button data-q>${t}</button>`).join("")}</div>
+    <textarea class="wide" rows="3" maxlength="200" placeholder="พิมพ์บอกเพิ่มเติม"></textarea>
+    <button class="main" data-send>ส่ง</button><button data-x>ยกเลิก</button></div>`;
+    const name=box.querySelector("input"),msg=box.querySelector("textarea");
+    name.value=D?.students.find(s=>s.id===me)?.name||"";
+    box.onclick=e=>{
+      const b=e.target;
+      if(b.hasAttribute("data-q"))msg.value=b.textContent;
+      if(b.hasAttribute("data-x"))box.remove();
+      if(!b.hasAttribute("data-send"))return;
+      const from=name.value.trim(),text=msg.value.trim();
+      if(!from||!text)return alert("ใส่ชื่อและเรื่องที่แจ้งก่อนนะ");
+      b.disabled=true;
+      firebase.firestore().collection("reports").add({from,text,at:Date.now()})
+        .then(()=>{box.remove();alert("ส่งให้เหรัญญิกแล้ว ✅")})
+        .catch(()=>{b.disabled=false;alert("ส่งไม่สำเร็จ เช็ก Rules")});
+    };
+    document.body.appendChild(box);
+  };
+  if(D)render();
+})();
+</script>
 </body></html>
