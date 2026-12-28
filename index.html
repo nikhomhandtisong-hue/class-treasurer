@@ -10,4 +10,19 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="app.js"></script>
-</body></html>
+</body>
+<script>
+(()=>{
+  const d=new Date(),m=d.getMonth(),day=d.getDate();
+  if(!((m===11&&day===31)||(m===0&&day<=7)))return;
+  document.querySelector("header").innerHTML="<h1>🎆 Happy New Year 2027 🎉</h1>สวัสดีปีใหม่ 2570 ขอให้ทุกคนรวย ๆ เฮง ๆ 💰";
+  for(let i=0;i<20;i++){
+    const x=document.createElement("span");
+    x.className="snow";x.textContent=["🎆","🎉","✨","🎊"][i%4];
+    x.style.left=Math.random()*95+"vw";
+    x.style.animationDuration=5+Math.random()*4+"s";
+    x.style.animationDelay=Math.random()*6+"s";
+    document.body.appendChild(x);
+  }
+})();
+</script></html>
