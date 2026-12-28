@@ -138,4 +138,46 @@ document.querySelectorAll(".snow").forEach((x,i)=>x.textContent=["🎆","✨","�
   if(android)location.href=link;
 })();
 </script>
+  <script>
+(()=>{
+  const bdays=firebase.firestore().collection("birthdays");
+  const M="มกราคม กุมภาพันธ์ มีนาคม เมษายน พฤษภาคม มิถุนายน กรกฎาคม สิงหาคม กันยายน ตุลาคม พฤศจิกายน ธันวาคม".split(" ");
+  function editMine(){
+    form("🎂 แก้วันเกิดของฉัน",[["วัน",Array.from({length:31},(_,i)=>[i+1,i+1])],["เดือน",M.map((t,i)=>[i+1,t])]],(d,m)=>{
+      if(+d>new Date(2024,+m,0).getDate())return alert("วันที่ไม่ถูกต้อง");
+      bdays.doc(me).set({m:+m,d:+d}).then(()=>alert("แก้วันเกิดแล้ว 🎉")).catch(()=>alert("บันทึกไม่สำเร็จ เช็ก Rules"));
+    });
+  }
+  async function showAll(){
+    let q;try{q=await bdays.get()}catch{return alert("ดูไม่ได้ เช็ก Rules")}
+    const got={};q.docs.forEach(x=>got[x.id]=x.data());
+    const row=(s,day)=>`<div style="display:flex;gap:10px;align-items:center;background:#f3edff;border-radius:12px;padding:8px;margin:6px 0;text-align:left">
+      <b style="background:#6d35d4;color:#fff;border-radius:10px;min-width:44px;text-align:center;padding:4px">${day}</b><span>${s.n}. ${esc(s.name)}</span></div>`;
+    const groups=M.map((name,i)=>{
+      const list=D.students.filter(s=>got[s.id]?.m===i+1).sort((a,b)=>got[a.id].d-got[b.id].d);
+      return list.length?`<h3>🎈 ${name}</h3>${list.map(s=>row(s,got[s.id].d)).join("")}`:"";
+    }).join("");
+    const none=D.students.filter(s=>!got[s.id]).sort((a,b)=>a.n-b.n);
+    const box=document.createElement("div");
+    box.style.cssText="position:fixed;inset:0;z-index:55;background:#000c;overflow:auto;padding:14px";
+    box.innerHTML=`<div class="box" style="max-width:480px;margin:auto;text-align:center">
+      <div style="text-align:right"><button>✖</button></div><h2>🎂 วันเกิดเพื่อนในห้อง</h2>
+      <p>กรอกแล้ว ${D.students.length-none.length}/${D.students.length} คน</p>${groups}
+      <details><summary>⏳ ยังไม่กรอก ${none.length} คน</summary>${none.map(s=>row(s,"–")).join("")}</details></div>`;
+    box.querySelector("button").onclick=()=>box.remove();
+    document.body.appendChild(box);
+  }
+  document.addEventListener("click",e=>{
+    const a=e.target.dataset.bd;
+    if(a==="all"&&role){e.stopPropagation();showAll()}
+    if(a==="mine")editMine();
+  },true);
+  const old=render;
+  render=function(){
+    old();
+    if(D&&me&&!role)document.getElementById("app").insertAdjacentHTML("beforeend",'<div class="box"><button data-bd="mine">✏️ แก้วันเกิดของฉัน</button></div>');
+  };
+  if(D)render();
+})();
+  </script>
 </body></html>
