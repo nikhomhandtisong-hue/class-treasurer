@@ -15,9 +15,10 @@ header,.hero{background:linear-gradient(120deg,#6d4aff,#ff5fa2);color:#fff;borde
 .hero.pool{background:linear-gradient(120deg,#1f9d62,#2b78e4)}
 header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
 h1{font-size:1.2rem;margin:0}.hero b{display:block;font-size:2.1rem}
-.role-chip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.82rem;background:rgba(255,255,255,.18)}
+.role-chip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.82rem;background:rgba(20,14,38,.45)}
 .dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}
-.ping-ok{color:#4ade80;font-weight:700}.ping-mid{color:#fde047;font-weight:700}.ping-bad{color:#fb7185;font-weight:700}
+.ping-pill{padding:1px 7px;border-radius:999px;font-weight:700;background:rgba(0,0,0,.35)}
+.ping-ok{color:#4ade80}.ping-mid{color:#fde047}.ping-bad{color:#fda4af}
 .prog{height:8px;border-radius:999px;background:rgba(255,255,255,.28);overflow:hidden;margin-top:10px}
 .prog i{display:block;height:100%;background:#fff;border-radius:999px;transition:width .25s}
 .pinbar{position:sticky;top:6px;z-index:40;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;background:linear-gradient(120deg,#1b1530,#3d2b7a);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:10px 14px;margin:6px 0 10px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
@@ -38,7 +39,7 @@ button:active,.btn:active{transform:scale(.95);transition:transform .08s}
 img{display:block;max-width:260px;width:100%;margin:8px auto;background:#fff}
 dialog{background:var(--card);color:var(--ink);border:0;border-radius:18px;width:min(96vw,780px);max-height:92vh;overflow:auto}
 dialog input[type="number"]{width:110px;flex:1}
-#loading{position:fixed;inset:0;z-index:99;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+#loading{position:fixed;inset:0;z-index:99;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center}
 #loading div{font-size:3rem;animation:spin 1.2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #warn{background:#ffcc33;color:#222;padding:12px;text-align:center}
@@ -70,19 +71,36 @@ dialog input[type="number"]{width:110px;flex:1}
 const EMAIL="treasurer@class.app";
 const DEFAULT_STAFF_PIN="171252";
 const CACHE_KEY="ct_cache_v1";
-firebase.initializeApp({apiKey:"AIzaSyCTez_LUKb6QXbx9Rxj1Zh33vt_jRWqoqk",authDomain:"class-treasurer.firebaseapp.com",projectId:"class-treasurer",appId:"1:1095080725532:web:bc946487fce312789623d9"});
-const auth=firebase.auth(),ref=firebase.firestore().doc("class/data");
 const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const baht=n=>n.toLocaleString("th-TH")+" บาท",val=x=>(x?.c||0)+(x?.t||0);
+const baht=n=>Number(n||0).toLocaleString("th-TH")+" บาท",val=x=>(x?.c||0)+(x?.t||0);
 const MY_KEY=(()=>{try{let k=localStorage.getItem("ct_reporter_key");if(!k){k=uid();localStorage.setItem("ct_reporter_key",k)}return k}catch{return"anon"}})();
-let D={students:[],projects:[],ledger:[],pools:[],reports:[],pinnedId:"",staffPin:DEFAULT_STAFF_PIN,presence:{online:false,role:"",at:0}},role="viewer",ready=false,cur="",q="",flt="all",qrOpen=false,poolFilter="all",toastTimer=null,soundOn=true,was100=false,repDraft={name:"",matchedId:"",matchedLabel:"",note:""};
-let pingMs=null,pingAt=0,lastSnapStart=performance.now(),lastPresenceWrite=0;
+
+let D={students:[],projects:[],ledger:[],pools:[],reports:[],pinnedId:"",staffPin:DEFAULT_STAFF_PIN,presence:{online:false,role:"",at:0}};
+let role="viewer",ready=false,cur="",q="",flt="all",qrOpen=false,poolFilter="all",toastTimer=null,soundOn=true,was100=false,repDraft={name:"",matchedId:"",matchedLabel:"",note:""};
+let pingMs=null,pingAt=0,pingBusy=false,lastPresenceWrite=0,lastErr="";
 const canEdit=()=>role==="manager"||role==="staff";
 const isManager=()=>role==="manager";
 const staffPin=()=>String(D.staffPin||DEFAULT_STAFF_PIN);
-const slow=setTimeout(()=>{const t=$("#loadtext");if(t)t.textContent="โหลดนานผิดปกติ เช็กเน็ตแล้วรีเฟรช"},10000);
-const retryShow=setTimeout(()=>{const b=$("#loadretry");if(b)b.style.display="inline-block"},10000);
+
+function hideLoading(msg){
+  const el=$("#loading");
+  if(msg){const t=$("#loadtext");if(t)t.textContent=msg;const b=$("#loadretry");if(b)b.style.display="inline-block";return}
+  el?.remove();
+}
+window.addEventListener("error",e=>{
+  lastErr=e.message||"script error";
+  if(!ready)hideLoading("เกิดข้อผิดพลาดในสคริปต์: "+lastErr);
+});
+window.addEventListener("unhandledrejection",e=>{
+  lastErr=String(e.reason?.message||e.reason||"promise error");
+  if(!ready)hideLoading("เชื่อมต่อไม่สำเร็จ: "+lastErr);
+});
+
+const slow=setTimeout(()=>{hideLoading("โหลดนานผิดปกติ เช็กเน็ตแล้วรีเฟรช")},8000);
+
+firebase.initializeApp({apiKey:"AIzaSyCTez_LUKb6QXbx9Rxj1Zh33vt_jRWqoqk",authDomain:"class-treasurer.firebaseapp.com",projectId:"class-treasurer",appId:"1:1095080725532:web:bc946487fce312789623d9"});
+const auth=firebase.auth(),ref=firebase.firestore().doc("class/data");
 
 const SHEET_THEMES={
   navy:{name:"กรมท่า-ขาว (บัญชีทางการ)",head:"#1e3a5f",headInk:"#ffffff",stripe:"#f4f7fb",border:"#94a3b8",accent:"#1e3a5f",ok:"#166534",warn:"#92400e",bad:"#991b1b"},
@@ -100,10 +118,8 @@ function chime(type="tap"){
       const o=ctx.createOscillator(),g=ctx.createGain();
       o.type=wave;o.frequency.setValueAtTime(freq,start);
       if(endFreq)o.frequency.exponentialRampToValueAtTime(endFreq,start+dur);
-      g.gain.setValueAtTime(vol,start);
-      g.gain.exponentialRampToValueAtTime(.001,start+dur);
-      o.connect(g);g.connect(ctx.destination);
-      o.start(start);o.stop(start+dur+.01);
+      g.gain.setValueAtTime(vol,start);g.gain.exponentialRampToValueAtTime(.001,start+dur);
+      o.connect(g);g.connect(ctx.destination);o.start(start);o.stop(start+dur+.01);
     };
     if(type==="win"){play(523,now,.1,"triangle",.08);play(659,now+.09,.1,"triangle",.08);play(784,now+.18,.22,"triangle",.09)}
     else if(type==="cash"){play(988,now,.08,"sine",.08);play(1319,now+.07,.16,"sine",.07)}
@@ -125,16 +141,196 @@ function burst(){
   const colors=["#ff5fa2","#6d4aff","#22b573","#f2b705","#38bdf8"];
   for(let i=0;i<26;i++){
     const p=document.createElement("i");
-    p.style.left=(Math.random()*100)+"%";
-    p.style.background=colors[i%colors.length];
-    p.style.setProperty("--d",(1+Math.random()*.8)+"s");
-    p.style.animationDelay=(Math.random()*.25)+"s";
+    p.style.left=(Math.random()*100)+"%";p.style.background=colors[i%colors.length];
+    p.style.setProperty("--d",(1+Math.random()*.8)+"s");p.style.animationDelay=(Math.random()*.25)+"s";
     wrap.appendChild(p);
   }
   document.body.appendChild(wrap);setTimeout(()=>wrap.remove(),2200);
 }
 function toast(msg){
   const el=$("#toast");if(!el)return;
+  el.textContent=msg;el.classList.add("show");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),1800);
+}
+function normalizeData(raw){
+  const d=Object.assign({students:[],projects:[],ledger:[],pools:[],reports:[],pinnedId:"",staffPin:DEFAULT_STAFF_PIN,presence:{online:false,role:"",at:0}},raw||{});
+  d.students=Array.isArray(d.students)?d.students:[];
+  d.projects=Array.isArray(d.projects)?d.projects:[];
+  d.ledger=Array.isArray(d.ledger)?d.ledger:[];
+  d.pools=Array.isArray(d.pools)?d.pools:[];
+  d.reports=Array.isArray(d.reports)?d.reports:[];
+  d.pinnedId=typeof d.pinnedId==="string"?d.pinnedId:"";
+  d.staffPin=typeof d.staffPin==="string"&&d.staffPin.trim()?d.staffPin.trim():DEFAULT_STAFF_PIN;
+  d.presence=d.presence&&typeof d.presence==="object"?d.presence:{online:false,role:"",at:0};
+  d.projects.forEach(p=>{p.funds=Array.isArray(p.funds)?p.funds:[];p.pay=p.pay&&typeof p.pay==="object"?p.pay:{};});
+  return d;
+}
+function readCache(){
+  try{const raw=localStorage.getItem(CACHE_KEY);return raw?normalizeData(JSON.parse(raw)):null}catch{return null}
+}
+function writeCache(d){
+  try{localStorage.setItem(CACHE_KEY,JSON.stringify(d))}catch{}
+}
+
+async function measurePing(forceRender=false){
+  if(pingBusy)return;
+  pingBusy=true;
+  const t0=performance.now();
+  const ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(),5000);
+  try{
+    await fetch("https://firestore.googleapis.com/v1/projects/class-treasurer/databases/(default)/documents/class/data?mask.fieldPaths=none",{method:"GET",cache:"no-store",signal:ctrl.signal});
+    pingMs=Math.max(1,Math.round(performance.now()-t0));
+    pingAt=Date.now();
+  }catch{
+    try{
+      const t1=performance.now();
+      await ref.get({source:"server"});
+      pingMs=Math.max(1,Math.round(performance.now()-t1));
+      pingAt=Date.now();
+    }catch{
+      pingMs=null;
+    }
+  }finally{
+    clearTimeout(timer);
+    pingBusy=false;
+    if(forceRender||ready)updatePingDom();
+  }
+}
+function pingBadgeHtml(){
+  if(pingBusy&&pingMs===null)return`<span class="ping-pill ping-mid">ปิง...</span>`;
+  if(pingMs===null)return`<span class="ping-pill ping-bad">ปิง ออฟไลน์</span>`;
+  const ageSec=Math.round((Date.now()-pingAt)/1000);
+  const cls=pingMs<400?"ping-ok":pingMs<1200?"ping-mid":"ping-bad";
+  return`<span class="ping-pill ${cls}">ปิง ${pingMs}ms${ageSec>15?` (${ageSec}s)`:""}</span>`;
+}
+function updatePingDom(){
+  const el=$("#pingSlot");
+  if(el)el.innerHTML=pingBadgeHtml();
+}
+
+const cached=readCache();
+if(cached){D=cached;ready=true;clearTimeout(slow);hideLoading();render()}
+
+ref.onSnapshot(s=>{
+  if(s.exists){
+    try{
+      D=normalizeData(JSON.parse(s.data().json));
+      ready=true;
+      writeCache(D);
+    }catch(err){
+      lastErr="JSON parse error";
+      console.error(err);
+    }
+  }
+  clearTimeout(slow);hideLoading();render();
+},err=>{
+  console.error(err);
+  clearTimeout(slow);
+  if(!ready)hideLoading("โหลดไม่สำเร็จ ลองรีเฟรช");
+  else render();
+});
+
+measurePing(true);
+setInterval(()=>measurePing(true),8000);
+
+auth.onAuthStateChanged(u=>{
+  if(u&&u.email===EMAIL){
+    role="manager";
+    if(ready&&Date.now()-lastPresenceWrite>60000)syncPresence(true,"manager");
+  }else if(role==="manager")role="viewer";
+  render();
+});
+async function syncPresence(online,r){
+  if(!ready)return;
+  const authed=!!auth.currentUser&&auth.currentUser.email===EMAIL;
+  if(!authed)return;
+  lastPresenceWrite=Date.now();
+  D.presence={online,role:online?r:"",at:lastPresenceWrite};
+  await ref.set({json:JSON.stringify(D)}).catch(()=>{});
+}
+function presenceText(){
+  const pr=D.presence||{};
+  const fresh=pr.online&&(Date.now()-(pr.at||0)<2*60*1000);
+  if(!fresh)return"ผู้ดูแลออฟไลน์";
+  return pr.role==="manager"?"ผู้จัดการออนไลน์ (1 คน)":"ผู้ดูแลออนไลน์ (1 คน)";
+}
+const isPool=p=>p?.kind==="pool";
+const project=()=>D.projects.find(p=>p.id===cur)||D.projects.find(p=>!p.archived)||D.projects[0];
+function poolTx(pid){return D.pools.filter(x=>x.pid===pid)}
+function poolSum(pid){
+  let c=0,t=0;
+  poolTx(pid).forEach(x=>{const v=x.type==="in"?+x.amt:-+x.amt;x.way==="t"?t+=v:c+=v});
+  return{c,t,total:c+t};
+}
+function projectLedger(pid){return D.ledger.filter(l=>l.pid===pid||(!l.pid&&D.projects[0]?.id===pid))}
+function projectSum(o){
+  if(!o)return{c:0,t:0,total:0};
+  if(isPool(o))return poolSum(o.id);
+  let c=0,t=0;
+  o.funds.forEach(f=>{Object.values(o.pay).forEach(m=>{const x=m[f.id];c+=x?.c||0;t+=x?.t||0})});
+  projectLedger(o.id).forEach(l=>{const v=l.type==="out"?-+l.amt:+l.amt;l.way==="t"?t+=v:c+=v});
+  return{c,t,total:c+t};
+}
+function stat(p,s){
+  let paid=0,due=0,need=0;
+  p.funds.forEach(f=>{const x=p.pay[s.id]?.[f.id],n=x?.x?0:f.amt;paid+=val(x);need+=n;due+=Math.max(0,n-val(x))});
+  return{due,c:p.funds.length&&!due?"g":paid?"y":"r",skip:p.funds.length&&!need&&!paid};
+}
+function save(sound="pop"){
+  if(!canEdit()||!ready)return alert("โหมดผู้ชมดูได้อย่างเดียวครับ");
+  if(auth.currentUser&&auth.currentUser.email===EMAIL)D.presence={online:true,role,at:Date.now()};
+  ref.set({json:JSON.stringify(D)}).then(()=>{writeCache(D);toast("บันทึกแล้ว");chime(sound);measurePing(true)}).catch(e=>alert("บันทึกไม่สำเร็จ: "+e.message));render();
+}
+function matchStudents(query){
+  const qv=String(query||"").trim().toLowerCase();if(!qv)return[];
+  const numMatch=qv.match(/^\d+$/);
+  return D.students.slice().sort((a,b)=>a.n-b.n).filter(s=>numMatch?s.n===+qv:(String(s.name||"").toLowerCase().includes(qv)||String(s.n)===qv)).slice(0,5);
+}
+function openReportDialog(p){
+  repDraft={name:"",matchedId:"",matchedLabel:"",note:""};
+  dialog(`<b>แจ้งปัญหา / แจ้งยอด</b>
+    <div class="row"><input id="repName" placeholder="พิมพ์ชื่อหรือเลขที่ตัวเอง (ไม่จำเป็นต้องตรง)"></div>
+    <small id="repMatch" style="opacity:.85">พิมพ์ชื่อเพื่อช่วยเดาตัวตนจากรายชื่อในห้อง</small>
+    <div id="repSug" class="suggest"></div>
+    <div class="row"><textarea id="repNote" rows="3" placeholder="เช่น โอนค่าชุดแล้วแต่ยังไม่ขึ้น / ยอดค้างผิด"></textarea></div>`,()=>{
+    const rawName=$("#repName").value.trim(),note=$("#repNote").value.trim();
+    if(!rawName||!note)return alert("กรุณากรอกชื่อและรายละเอียดปัญหา");
+    if(!ready)return alert("ยังโหลดข้อมูลไม่เสร็จ");
+    const matches=matchStudents(rawName),chosen=repDraft.matchedId?D.students.find(s=>s.id===repDraft.matchedId):matches[0];
+    D.reports.push({id:uid(),pid:p?.id||"",projName:p?.name||"",reporterKey:MY_KEY,name:rawName,matchedStudentId:chosen?chosen.id:"",matchedLabel:chosen?`${chosen.n}. ${chosen.name}`:"",note,status:"new",statusNote:"",date:new Date().toLocaleDateString("th-TH")});
+    ref.set({json:JSON.stringify(D)}).then(()=>{writeCache(D);toast("ส่งเรื่องแล้ว");chime("pop")}).catch(e=>alert("ส่งไม่สำเร็จ: "+e.message));
+    render();
+  });
+  const inp=$("#repName"),sug=$("#repSug"),matchEl=$("#repMatch");
+  const paintSug=()=>{
+    const list=matchStudents(inp.value);
+    if(!inp.value.trim()){matchEl.textContent="พิมพ์ชื่อเพื่อช่วยเดาตัวตนจากรายชื่อในห้อง";sug.innerHTML="";return}
+    if(!list.length){matchEl.textContent="ไม่พบชื่อที่ใกล้เคียงในรายชื่อ (จะบันทึกตามที่พิมพ์)";sug.innerHTML="";return}
+    if(!repDraft.matchedId||!list.some(s=>s.id===repDraft.matchedId)){repDraft.matchedId=list[0].id;repDraft.matchedLabel=`${list[0].n}. ${list[0].name}`}
+    matchEl.textContent=`เดาตัวตน: ${repDraft.matchedLabel}`;
+    sug.innerHTML=list.map(s=>`<button type="button" class="${repDraft.matchedId===s.id?"on":""}" data-pick="${esc(s.id)}" data-label="${esc(`${s.n}. ${s.name}`)}">${s.n}. ${esc(s.name)}</button>`).join("");
+  };
+  inp.addEventListener("input",()=>{repDraft.matchedId="";repDraft.matchedLabel="";paintSug()});
+  sug.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(!b)return;repDraft.matchedId=b.dataset.pick;repDraft.matchedLabel=b.dataset.label;paintSug()});
+}
+function reportBadge(st){
+  if(st==="ack")return'<span class="badge b-ack">รับเรื่องแล้ว</span>';
+  if(st==="done")return'<span class="badge b-done">แก้ไขแล้ว</span>';
+  if(st==="rejected")return'<span class="badge b-rej">ไม่ได้แก้ไข</span>';
+  return'<span class="badge b-new">รอรับเรื่อง</span>';
+}
+function reportsView(){
+  const list=canEdit()?D.reports:D.reports.filter(r=>r.reporterKey===MY_KEY);
+  const items=list.slice().reverse();
+  return`<div class="box">
+    <div class="row" style="justify-content:space-between"><b>แจ้งปัญหา / ติดตามสถานะ ${canEdit()?"(ทั้งหมด)":"(เฉพาะของคุณ)"}</b><button type="button" data-a="openReport" class="on">แจ้งปัญหา</button></div>
+    ${items.length?items.map(r=>`<div class="tx"><div><div><b>${esc(r.name)}</b> ${r.matchedLabel?`<small>· เดาว่า: ${esc(r.matchedLabel)}</small>`:""} ${reportBadge(r.status)}</div><div>${esc(r.note)}</div><small>${esc(r.projName||"ทั่วไป")} · ${esc(r.date)}${r.statusNote?` · หมายเหตุ: ${esc(r.statusNote)}`:""}</small></div>${canEdit()?`<div class="row" style="margin:0"><button type="button" data-a="repStatus" data-id="${esc(r.id)}" data-st="ack">รับเรื่อง</button><button type="button" data-a="repStatus" data-id="${esc(r.id)}" data-st="done">แก้ไขแล้ว</button><button type="button" data-a="repStatus" data-id="${esc(r.id)}" data-st="rejected">ไม่ได้แก้ไข</button><button type="button" data-a="delrep" data-id="${esc(r.id)}">ลบ</button></div>`:""}</div>`).join(""):"<p>ยังไม่มีรายการแจ้งปัญหา</p>"}
+  </div>`;
+}
+function renderSummarySheet(p,opts){
+  const canvas=$("#sheetCanvas");if(!canvas||!p)return;
+  const th=SHEET_THEMES[opts.theme]||SHEET_THEMES.navy,scale=2,pad=32,sum=projectSum(p),stuList=D.students.slice().sor("#toast");if(!el)return;
   el.textContent=msg;el.classList.add("show");
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),1800);
 }
