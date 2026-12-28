@@ -1,13 +1,13 @@
 :root{--bg:#0f2e22;--card:#fffaf0;--ink:#24322b;--red:#c62839;--green:#177a4b;--gold:#f5c451;--blue:#2367b1}
 *{box-sizing:border-box}
 body{margin:0;background:linear-gradient(#0f2e22,#173f5f) fixed;color:var(--ink);font:16px/1.6 "Noto Sans Thai",sans-serif}
-main{max-width:720px;margin:auto;padding:10px 10px 60px}
+main{max-width:720px;margin:auto;padding:10px 10px 76px}
 header{color:#fff;text-align:center;padding:8px}
 h1{font-size:1.4rem;margin:4px}
 .box{background:var(--card);border:3px solid var(--gold);border-radius:18px;padding:12px;margin:10px 0}
 .hero{background:var(--red);color:#fff;text-align:center}
 .hero b{display:block;font-size:2rem}
-button,input,select{font:inherit;padding:8px 12px;border-radius:12px;border:1px solid #c9bfa8;background:#fff;color:var(--ink);margin:3px;max-width:100%}
+button,input,select,textarea{font:inherit;padding:8px 12px;border-radius:12px;border:1px solid #c9bfa8;background:#fff;color:var(--ink);margin:3px;max-width:100%}
 .main{background:var(--green);color:#fff}
 .wide{width:100%}
 .ok{background:var(--green);color:#fff}.bank{background:var(--blue);color:#fff}.part{background:var(--gold)}.no{background:#ffe3e3}.skip{opacity:.5}
@@ -15,3 +15,17 @@ summary{font-weight:700;cursor:pointer}
 img{display:block;max-width:240px;width:100%;margin:8px auto}
 .snow{position:fixed;top:-20px;color:#fff;pointer-events:none;animation:fall linear infinite;z-index:9}
 @keyframes fall{to{transform:translateY(105vh) rotate(360deg)}}
+
+.avatar{width:54px;height:54px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);background:#fff;flex:0 0 auto;margin:0}
+.profile-row{display:flex;gap:12px;align-items:center;text-align:left}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.82rem;font-weight:700}
+.badge.ok{background:#dcfce7;color:#14532d}.badge.warn{background:#fef3c7;color:#78350f}.badge.due{background:#fee2e2;color:#991b1b}
+
+.fest-banner{position:relative;overflow:hidden;border-radius:20px;padding:14px;margin:10px 0;color:#fff;border:3px solid #fff6;box-shadow:0 10px 26px #0005}
+.fest-newyear{background:linear-gradient(135deg,#1b1464,#7a1cac,#f7c948)}
+.fest-valentine{background:linear-gradient(135deg,#881337,#e11d48,#fda4af)}
+.fest-halloween{background:linear-gradient(135deg,#18181b,#431407,#ea580c)}
+.fest-songkran{background:linear-gradient(135deg,#0369a1,#06b6d4,#fde047)}
+.fest-other{background:linear-gradient(135deg,#14532d,#0d9488,#a7f3d0)}
+.fest-float{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:65;max-width:min(92vw,460px);width:100%;animation:popIn .35s ease}
+@keyframes popIn{from{opacity:0;transform:translate(-50%,-14px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
