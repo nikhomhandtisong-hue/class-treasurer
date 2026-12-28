@@ -81,6 +81,14 @@ function save(){
   if(!admin||!ready)return alert("ยังโหลดข้อมูลไม่เสร็จ");
   ref.set({json:JSON.stringify(D)}).catch(e=>alert("บันทึกไม่สำเร็จ: "+e.message));render();
 }
+function dataUrlToBlob(url){
+  const parts=url.split(",");
+  const mime=(parts[0].match(/data:([^;]+)/)?.[1])||"image/png";
+  const bin=atob(parts[1]||"");
+  const arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  return new Blob([arr],{type:mime});
+}
 function cards(){
   const p=project();if(!p)return"ยังไม่มีข้อมูล";
   const k=q.trim();
@@ -114,14 +122,13 @@ function poolView(p){
   </div>`;
 }
 function render(){
-  const p=project(),A=admin;let c=0,t=0;const sums=[];
+  const p=project(),A=admin;let c=0,t=0;
   D.projects.forEach(o=>{
     if(isPool(o)){
-      const ps=poolSum(o.id);
-      sums.push("🏦 "+o.name+": "+baht(ps.total)+" (สด "+baht(ps.c)+" · โอน "+baht(ps.t)+")");
+      const ps=poolSum(o.id);c+=ps.c;t+=ps.t;
       return;
     }
-    o.funds.forEach(f=>{let n=0;Object.values(o.pay).forEach(m=>{const x=m[f.id];c+=x?.c||0;t+=x?.t||0;n+=val(x)});sums.push("📁 "+o.name+" / "+f.name+": "+baht(n))});
+    o.funds.forEach(f=>{Object.values(o.pay).forEach(m=>{const x=m[f.id];c+=x?.c||0;t+=x?.t||0})});
   });
   D.ledger.forEach(l=>{const v=l.type==="in"?l.amt:-l.amt;l.way==="t"?t+=v:c+=v});
   const poolMode=!!(p&&isPool(p));
@@ -132,7 +139,7 @@ function render(){
   const heroTitle=poolMode?("🏦 เงินใน "+esc(p.name)):"👑 เงินคงเหลือทั้งห้อง";
   const count=k=>p&&!poolMode?D.students.filter(s=>k==="all"||stat(p,s).c===k).length:0;
   $("#app").innerHTML=`<header><h1>🐷 เงินห้องเรียน ✨</h1><button data-a="${A?"lock":"unlock"}">${A?"🔓 ออก":"🔒 เหรัญญิก"}</button></header>
-  <details class="box" id="qrbox" ${qrOpen?"open":""}><summary>📸 QR พร้อมเพย์ (กดเปิด/ปิด)</summary>${p?.qr?`<img src="${esc(p.qr)}" alt="QR"><a class="btn" href="${esc(p.qr)}" download="qr.png">💾 บันทึกรูป</a>`:"<p>ยังไม่มีรูป</p>"}${A&&p?'<p><input type="file" id="qr" accept="image/*"></p>':""}</details>
+  <details class="box" id="qrbox" ${qrOpen?"open":""}><summary>📸 QR พร้อมเพย์ (กดเปิด/ปิด)</summary>${p?.qr?`<img src="${esc(p.qr)}" alt="QR"><div class="row" style="justify-content:center"><button type="button" class="btn" data-a="saveqr">💾 บันทึกรูป</button>${A?'<button type="button" data-a="delqr">🗑️ ลบรูป QR</button>':""}</div>`:"<p>ยังไม่มีรูป</p>"}${A&&p?'<p><input type="file" id="qr" accept="image/*"></p>':""}</details>
   <div class="hero ${poolMode?"pool":""}">${heroTitle}<b>${baht(heroTotal)}</b>💵 สด ${baht(heroCash)} · 📲 โอน ${baht(heroBank)}</div>
   <div class="row"><select id="proj">${D.projects.map(o=>`<option value="${esc(o.id)}" ${o===p?"selected":""}>${o.archived?"📦 ":(isPool(o)?"🏦 ":"📁 ")}${esc(o.name)}</option>`).join("")}</select>
   ${A?`<button data-a="newp">➕ โปรเจกต์</button><button data-a="renamep">✏️ ชื่อโปรเจกต์</button>${p&&!poolMode?`<button data-a="editp">⚙️ กอง</button>`:""}<button data-a="arch">📦 เก็บ/นำออก</button><button data-a="delp">🗑️</button>`:""}</div>
@@ -141,7 +148,6 @@ function render(){
   ${A?"<p>แตะช่องกอง: 💵 สด → 📲 โอน → 🚫 ไม่ต้องจ่าย → ❌ ล้าง</p>":""}
   <div class="grid" id="list">${cards()}</div>
   ${A?'<div class="row"><button data-a="adds">➕ เพิ่มรายชื่อ</button></div>':""}`}
-  <details class="box"><summary>📊 ยอดรวมทุกโปรเจกต์</summary>${sums.map(s=>`<div>${esc(s)}</div>`).join("")}</details>
   <div class="box"><b>🧾 รายรับ-รายจ่าย</b>
   ${A?'<div class="row"><select id="lt"><option value="out">จ่ายออก/ทอน</option><option value="in">เอาเข้า</option></select><select id="lw"><option value="c">สด</option><option value="t">บัญชี</option></select><input id="ln" placeholder="เหตุผล"><input id="la" type="number" placeholder="บาท"><button data-a="addl" class="on">บันทึก</button></div>':""}
   ${D.ledger.map(l=>`<div class="row">${esc(l.date)} ${esc(l.note)} <b>${l.type==="in"?"+":"−"}${+l.amt}</b> ${l.way==="t"?"📲":"💵"} ${A?`<button data-a="dell" data-id="${esc(l.id)}">ลบ</button>`:""}</div>`).join("")}</div>
@@ -187,19 +193,28 @@ function renameProject(p){
   });
 }
 document.addEventListener("click",async e=>{
-  const img=e.target.closest('a[download="qr.png"]');
-  if(img){
-    e.preventDefault();
-    const blob=await(await fetch(img.href)).blob(),l=document.createElement("a");
-    l.href=URL.createObjectURL(blob);l.download="qr.png";document.body.appendChild(l);l.click();l.remove();return;
-  }
   const b=e.target.closest("[data-a]");if(!b)return;
   const a=b.dataset.a,id=b.dataset.id,p=project();
+  if(a==="saveqr"){
+    if(!p?.qr)return;
+    try{
+      const blob=p.qr.startsWith("data:")?dataUrlToBlob(p.qr):await(await fetch(p.qr)).blob();
+      const url=URL.createObjectURL(blob);
+      const l=document.createElement("a");l.href=url;l.download="qr.png";
+      document.body.appendChild(l);l.click();l.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),4000);
+    }catch{
+      const w=window.open(p.qr,"_blank");
+      if(!w)alert("กดค้างที่รูป QR เพื่อบันทึกรูปได้เลยครับ");
+    }
+    return;
+  }
   if(a==="flt"){flt=id;return render()}
   if(a==="pflt"){poolFilter=id;return render()}
   if(a==="unlock")return dialog('<div class="row"><input id="pin" type="password" inputmode="numeric" placeholder="รหัส"></div>',()=>auth.signInWithEmailAndPassword(EMAIL,$("#pin").value).catch(()=>alert("รหัสไม่ถูก หรือเน็ตมีปัญหา")));
   if(a==="lock")return auth.signOut();
   if(!admin||!ready)return;
+  if(a==="delqr"&&p?.qr&&confirm("ลบรูป QR ของโปรเจกต์นี้?")){p.qr="";save();return}
   if(a==="tap"&&p&&!isPool(p)){
     const f=p.funds.find(o=>o.id===b.dataset.f),m=p.pay[id]??={},r=m[f.id]||{},v=val(r);
     if(r.x)m[f.id]={c:0,t:0};
