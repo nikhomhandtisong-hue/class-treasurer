@@ -25,16 +25,34 @@ const openTabs = new Set();
 const hooks = [];
 window.onAppRender = fn => hooks.push(fn);
 
+const PET_AVATARS = [
+  "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="50" fill="#fde68a"/><circle cx="50" cy="56" r="28" fill="#fff"/><polygon points="26,42 34,18 46,34" fill="#fff"/><polygon points="74,42 66,18 54,34" fill="#fff"/><circle cx="40" cy="54" r="4" fill="#111"/><circle cx="60" cy="54" r="4" fill="#111"/><polygon points="47,61 53,61 50,66" fill="#fb7185"/></svg>'),
+  "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="50" fill="#bae6fd"/><circle cx="50" cy="55" r="29" fill="#f59e0b"/><ellipse cx="26" cy="48" rx="10" ry="18" fill="#b45309"/><ellipse cx="74" cy="48" rx="10" ry="18" fill="#b45309"/><circle cx="40" cy="52" r="4" fill="#111"/><circle cx="60" cy="52" r="4" fill="#111"/><ellipse cx="50" cy="63" rx="7" ry="5" fill="#111"/></svg>'),
+  "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="50" fill="#fbcfe8"/><ellipse cx="38" cy="28" rx="9" ry="22" fill="#fff"/><ellipse cx="62" cy="28" rx="9" ry="22" fill="#fff"/><circle cx="50" cy="58" r="26" fill="#fff"/><circle cx="41" cy="56" r="3.8" fill="#111"/><circle cx="59" cy="56" r="3.8" fill="#111"/><circle cx="50" cy="63" r="3.5" fill="#f472b6"/></svg>'),
+  "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="50" fill="#ddd6fe"/><circle cx="50" cy="54" r="28" fill="#a78bfa"/><circle cx="40" cy="50" r="4.5" fill="#111"/><circle cx="60" cy="50" r="4.5" fill="#111"/><path d="M42 64q8 8 16 0" stroke="#111" stroke-width="4" fill="none" stroke-linecap="round"/></svg>')
+];
+
+function avatarOf(s) {
+  const custom = D?.profiles?.[s.id]?.avatar;
+  if (custom) return custom;
+  const idx = ((Number(s.n) || 0) + String(s.id).charCodeAt(0)) % PET_AVATARS.length;
+  return PET_AVATARS[idx];
+}
+
+function nickOf(s) {
+  return D?.profiles?.[s.id]?.nick || "";
+}
+
 document.head.insertAdjacentHTML("beforeend", `<style>
 .pc{background:var(--card);border-radius:16px;border-left:10px solid var(--red);padding:10px;margin:8px 0}.pc.g{border-color:var(--green)}.pc.y{border-color:var(--gold)}
 .funds{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}.funds button{margin:0;min-height:64px}
-.pin{border-width:5px}.pin b{font-size:2.2rem;display:block}
+.pin{border-width:5px;background:linear-gradient(135deg,#fffdf5,#fef3c7);box-shadow:0 8px 22px #0003}.pin b{font-size:2.6rem;display:block;color:#b91c1c;text-shadow:0 2px 0 #fde68a;line-height:1.15}
 .tx{border-bottom:1px solid #ddd;padding:6px 0}.in{color:var(--green);font-weight:700}.out{color:var(--red);font-weight:700}
 .on{background:var(--red);color:#fff}
 .bar{height:10px;background:#ffffff44;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;width:40%;background:var(--gold);animation:run 1.2s linear infinite}
 @keyframes run{from{margin-left:-40%}to{margin-left:100%}}
 #shot{position:fixed;inset:0;background:#000d;z-index:20;overflow:auto;padding:12px;text-align:center}#shot img{max-width:100%}
-dialog{width:min(94vw,420px);border-radius:16px}dialog input,dialog select{width:100%}
+dialog{width:min(94vw,420px);border-radius:16px}dialog input,dialog select,dialog textarea{width:100%}
 </style>`);
 document.body.insertAdjacentHTML("beforeend", '<dialog id="dlg"></dialog>');
 
@@ -78,7 +96,8 @@ const current = () => D.projects.find(p => p.id === pid) || D.projects.find(p =>
 
 function card(p, s) {
   const d = due(p, s);
-  return `<div class="pc ${state(p, s)}"><b>${s.n}. ${esc(s.name)}</b> · ${d ? "ค้าง " + d : "🥳 ครบ"}<div class="funds">${p.funds.map(f => {
+  const nk = nickOf(s);
+  return `<div class="pc ${state(p, s)}"><div class="profile-row"><img class="avatar" src="${esc(avatarOf(s))}" alt=""><div><b>${s.n}. ${esc(s.name)}</b>${nk ? ` <small>(${esc(nk)})</small>` : ""}<br>${d ? "ค้าง " + fm(d) + " บาท" : "🥳 ครบ"}</div></div><div class="funds">${p.funds.map(f => {
     const x = p.pay[s.id]?.[f.id], v = val(x);
     const ids = `data-p="${esc(p.id)}" data-s="${esc(s.id)}" data-f="${esc(f.id)}"`;
     const [c, t] = x?.x ? ["skip", "🚫 ไม่ต้องจ่าย"]
@@ -86,7 +105,7 @@ function card(p, s) {
       : v ? ["part", "⏳ " + v + "/" + f.amt] : ["no", "❌ ค้าง " + f.amt];
     return `<button class="${c}" ${role ? 'data-a="tap" ' + ids : ""}>${esc(f.name)}<br>${t}</button>` +
       (role ? `<button data-a="type" ${ids}>✏️ พิมพ์ยอด</button>` : "");
-  }).join("")}</div>${role === "m" ? `<button data-a="rename" data-s="${esc(s.id)}">แก้ชื่อ</button><button data-a="delstu" data-s="${esc(s.id)}">ลบ</button>` : ""}</div>`;
+  }).join("")}</div>${role === "m" ? `<button data-a="rename" data-s="${esc(s.id)}">แก้ชื่อ</button><button data-a="nick" data-s="${esc(s.id)}">ตั้งชื่อเล่น</button><button data-a="delstu" data-s="${esc(s.id)}">ลบ</button>` : ""}</div>`;
 }
 
 function history(p) {
@@ -101,11 +120,11 @@ function pinned() {
   const p = D.projects.find(o => o.id === D.pinnedId);
   if (!p) return "";
   const m = sum(p), last = isPool(p) ? txs(p).slice(-1)[0] : null;
-  return `<div class="box pin">📌 ${esc(p.name)}<b>${fm(m.all)} บาท</b>💵 เงินสด ${fm(m.c)} · 📲 ในบัญชี ${fm(m.t)}${last ? `<br><small>ล่าสุด ${esc(last.date)}: ${esc(last.note)} ${last.type === "in" ? "+" : "−"}${fm(last.amt)}</small>` : ""}<br><button data-a="see" data-s="${esc(p.id)}">ดูรายละเอียด</button></div>`;
+  return `<div class="box pin"><span class="badge warn">📌 ปักหมุด</span> <b>${esc(p.name)}</b><b>${fm(m.all)} บาท</b>💵 เงินสด ${fm(m.c)} · 📲 ในบัญชี ${fm(m.t)}${last ? `<br><small>ล่าสุด ${esc(last.date)}: ${esc(last.note)} ${last.type === "in" ? "+" : "−"}${fm(last.amt)}</small>` : ""}<br><button data-a="see" data-s="${esc(p.id)}">ดูรายละเอียด</button></div>`;
 }
 
 function people(p) {
-  return students().filter(s => (!q || (/^\d+$/.test(q) ? s.n === +q : s.name.includes(q))) && (flt === "all" || state(p, s) === flt))
+  return students().filter(s => (!q || (/^\d+$/.test(q) ? s.n === +q : s.name.includes(q) || nickOf(s).includes(q))) && (flt === "all" || state(p, s) === flt))
     .map(s => card(p, s)).join("") || "ไม่พบรายชื่อ";
 }
 
@@ -114,8 +133,35 @@ function view(p) {
   const m = sum(p);
   let h = `<div class="box"><b>${esc(p.name)}</b> · รวม ${fm(m.all)} บาท (สด ${fm(m.c)} / โอน ${fm(m.t)})<br><button class="main" data-a="shot">🖼️ บันทึกรูปรายงาน</button>${role === "m" ? `<button data-a="pin">${D.pinnedId === p.id ? "เลิกปักหมุด" : "📌 ปักหมุด"}</button>` : ""}`;
   if (isPool(p)) return h + (role ? '<button data-a="pin_in">➕ ฝากเข้า</button><button data-a="pin_out">➖ ถอนออก</button>' : "") + history(p) + "</div>";
-  return h + `</div><input class="wide" id="q" placeholder="🔍 ค้นหาเลขที่หรือชื่อ" value="${esc(q)}">
+  return h + `</div><input class="wide" id="q" placeholder="🔍 ค้นหาเลขที่ ชื่อ หรือชื่อเล่น" value="${esc(q)}">
   <div>${[["all", "ทั้งหมด"], ["g", "🥳 ครบ"], ["y", "🐣 ไม่ครบ"], ["r", "🥺 ยังไม่จ่าย"]].map(([k, t]) => `<button data-a="flt" data-s="${k}" class="${flt === k ? "on" : ""}">${t} ${students().filter(s => k === "all" || state(p, s) === k).length}</button>`).join("")}</div><div id="list">${people(p)}</div>`;
+}
+
+function profileBox(s) {
+  const active = D.projects.filter(o => !isPool(o) && !o.archived);
+  const totalDue = active.reduce((a, o) => a + due(o, s), 0);
+  const totalPaid = active.reduce((a, o) => a + paid(o, s), 0);
+  const statusBadge = !active.length
+    ? `<span class="badge ok">ไม่มีรายการค้าง</span>`
+    : totalDue <= 0
+      ? `<span class="badge ok">🥳 จ่ายครบแล้ว</span>`
+      : totalPaid > 0
+        ? `<span class="badge warn">⏳ ค้าง ${fm(totalDue)} บาท</span>`
+        : `<span class="badge due">❌ ยังไม่จ่าย (${fm(totalDue)} บาท)</span>`;
+  const nk = nickOf(s);
+  return `<div class="box">
+    <div class="profile-row">
+      <img class="avatar" src="${esc(avatarOf(s))}" alt="โปรไฟล์">
+      <div style="flex:1">
+        <div><b>${s.n}. ${esc(s.name)}</b> ${statusBadge}</div>
+        <div><small>ชื่อเล่นในระบบ: ${nk ? esc(nk) : "ยังไม่ได้ตั้ง (ผู้จัดการตั้งให้ได้)"}</small></div>
+      </div>
+    </div>
+    <div style="margin-top:8px">
+      <label><small>🖼️ เปลี่ยนรูปโปรไฟล์ของฉัน:</small> <input type="file" id="myAvatar" accept="image/*"></label>
+      ${D?.profiles?.[s.id]?.avatar ? '<button data-a="clearAvatar">ลบรูป (กลับไปสุ่มสัตว์/การ์ตูน)</button>' : ""}
+    </div>
+  </div>`;
 }
 
 function render() {
@@ -125,14 +171,15 @@ function render() {
     `<div class="box">${role === "m" ? "👑 ผู้จัดการ" : role ? "🧝 ผู้ดูแล" : "🙂 ผู้ชม"}
     ${s ? '<button data-a="switch">เปลี่ยนคน</button>' : ""}<button data-a="${role ? "logout" : "admin"}">${role ? "ออกจากระบบ" : "🔑 ผู้ดูแล"}</button></div>` + pinned();
   if (!s && !role) {
-    $("#app").innerHTML = h + '<div class="box"><h2>🥂 คุณคือใคร?</h2><input class="wide" id="name" placeholder="พิมพ์ชื่อหรือเลขที่"><div id="found"></div></div>';
+    $("#app").innerHTML = h + '<div class="box"><h2>🥂 คุณคือใคร?</h2><input class="wide" id="name" placeholder="พิมพ์ชื่อ เลขที่ หรือชื่อเล่น"><div id="found"></div></div>';
     hooks.forEach(fn => fn());
     return;
   }
   if (s) {
     const mine = D.projects.filter(o => !isPool(o) && !o.archived);
     const total = mine.reduce((a, o) => a + due(o, s), 0);
-    h += `<div class="box hero">${esc(s.name)}<b>${total ? "ค้าง " + fm(total) + " บาท" : "🎉 จ่ายครบแล้ว"}</b></div>` +
+    h += profileBox(s) +
+      `<div class="box hero">${esc(s.name)}<b>${total ? "ค้าง " + fm(total) + " บาท" : "🎉 จ่ายครบแล้ว"}</b></div>` +
       mine.map(o => `<b style="color:#fff">🎁 ${esc(o.name)}</b>${card(o, s)}`).join("");
   }
   const qr = p?.qr;
@@ -154,13 +201,13 @@ function save() {
 
 function form(title, fields, ok) {
   const d = $("#dlg");
-  d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3>${fields.map(([l, t, v], i) => `<label>${esc(l)}${Array.isArray(t) ? `<select id="i${i}">${t.map(([a, b]) => `<option value="${esc(a)}">${esc(b)}</option>`).join("")}</select>` : `<input id="i${i}" type="${t}" min="0" value="${esc(v ?? "")}" required>`}</label>`).join("")}<button class="main" value="ok">ตกลง</button><button value="no" formnovalidate>ยกเลิก</button></form>`;
+  d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3>${fields.map(([l, t, v], i) => `<label>${esc(l)}${Array.isArray(t) ? `<select id="i${i}">${t.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(v) ? "selected" : ""}>${esc(b)}</option>`).join("")}</select>` : t === "textarea" ? `<textarea id="i${i}" rows="3" required>${esc(v ?? "")}</textarea>` : `<input id="i${i}" type="${t}" min="0" value="${esc(v ?? "")}" required>`}</label>`).join("")}<button class="main" value="ok">ตกลง</button><button value="no" formnovalidate>ยกเลิก</button></form>`;
   d.returnValue = "";
   d.onclose = () => { if (d.returnValue === "ok") ok(...fields.map((_, i) => $("#i" + i).value.trim())); };
   d.showModal();
 }
 window.appForm = form;
-window.appState = () => ({ D, role, me, render, save, esc, fm, uid });
+window.appState = () => ({ D, role, me, render, save, esc, fm, uid, avatarOf, nickOf });
 
 const WAY = ["เก็บเป็น", [["c", "💵 เงินสด"], ["t", "📲 บัญชี"]]];
 
@@ -227,6 +274,11 @@ document.addEventListener("click", e => {
   if (a === "flt") { flt = si; return render(); }
   if (a === "see") { pid = si; openTabs.add("all"); render(); return $("#proj")?.scrollIntoView() || ($("#name") && alert("เลือกชื่อของคุณก่อน แล้วจะดูรายละเอียดได้")); }
   if (a === "shot") return report(p);
+  if (a === "clearAvatar" && me) {
+    D.profiles ??= {};
+    D.profiles[me] = { ...(D.profiles[me] || {}), avatar: "" };
+    return save();
+  }
   if (!role) return;
   if (!live) return alert("รอข้อมูลอัปเดตก่อน");
   if (a === "tap") {
@@ -258,6 +310,14 @@ document.addEventListener("click", e => {
   else if (a === "arch") { p.archived = !p.archived; save(); }
   else if (a === "addstu") form("เพิ่มชื่อ", [["เลขที่", "number"], ["ชื่อ-สกุล", "text"]], (n, name) => { D.students.push({ id: uid(), n: +n, name }); save(); });
   else if (a === "rename") { const s = D.students.find(o => o.id === si); form("แก้ชื่อ", [["ชื่อ", "text", s.name]], n => { s.name = n; save(); }); }
+  else if (a === "nick") {
+    const s = D.students.find(o => o.id === si);
+    form("ตั้งชื่อเล่น (ล็อกไม่ให้คนทั่วไปแก้เอง)", [["ชื่อเล่น", "text", nickOf(s)]], n => {
+      D.profiles ??= {};
+      D.profiles[s.id] = { ...(D.profiles[s.id] || {}), nick: n };
+      save();
+    });
+  }
   else if (a === "delstu") { if (confirm("ลบคนนี้?")) { D.students = D.students.filter(o => o.id !== si); save(); } }
   else if (a === "backup") { const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([JSON.stringify(D)])); l.download = "backup.json"; l.click(); }
 });
@@ -266,8 +326,8 @@ document.addEventListener("input", e => {
   const v = e.target.value.trim();
   if (e.target.id === "q") { q = v; $("#list").innerHTML = people(current()); }
   if (e.target.id === "name") {
-    $("#found").innerHTML = (v ? students().filter(s => /^\d+$/.test(v) ? s.n === +v : s.name.includes(v)).slice(0, 5) : [])
-      .map(s => `<button class="wide main" data-a="pick" data-s="${esc(s.id)}">ใช่ฉันเอง: ${s.n}. ${esc(s.name)}</button>`).join("") || (v ? "ไม่พบชื่อ" : "");
+    $("#found").innerHTML = (v ? students().filter(s => /^\d+$/.test(v) ? s.n === +v : s.name.includes(v) || nickOf(s).includes(v)).slice(0, 5) : [])
+      .map(s => `<button class="wide main" data-a="pick" data-s="${esc(s.id)}">ใช่ฉันเอง: ${s.n}. ${esc(s.name)}${nickOf(s) ? ` (${esc(nickOf(s))})` : ""}</button>`).join("") || (v ? "ไม่พบชื่อ" : "");
   }
 });
 
@@ -276,15 +336,25 @@ document.addEventListener("toggle", e => {
   if (k) e.target.open ? openTabs.add(k) : openTabs.delete(k);
 }, true);
 
-document.addEventListener("change", async e => {
-  if (e.target.id === "proj") { pid = e.target.value; q = ""; flt = "all"; return render(); }
-  if (e.target.id !== "qr" || role !== "m" || !e.target.files[0]) return;
-  const i = await createImageBitmap(e.target.files[0]);
-  const z = Math.min(1, 600 / Math.max(i.width, i.height));
+async function fileToDataUrl(file, maxSize, quality) {
+  const i = await createImageBitmap(file);
+  const z = Math.min(1, maxSize / Math.max(i.width, i.height));
   const c = document.createElement("canvas");
   c.width = i.width * z; c.height = i.height * z;
   c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
-  current().qr = c.toDataURL("image/jpeg", .9);
+  return c.toDataURL("image/jpeg", quality);
+}
+
+document.addEventListener("change", async e => {
+  if (e.target.id === "proj") { pid = e.target.value; q = ""; flt = "all"; return render(); }
+  if (e.target.id === "myAvatar" && me && e.target.files[0]) {
+    const url = await fileToDataUrl(e.target.files[0], 220, .82);
+    D.profiles ??= {};
+    D.profiles[me] = { ...(D.profiles[me] || {}), avatar: url };
+    return save();
+  }
+  if (e.target.id !== "qr" || role !== "m" || !e.target.files[0]) return;
+  current().qr = await fileToDataUrl(e.target.files[0], 600, .9);
   save();
 });
 
@@ -292,6 +362,7 @@ function load(json) {
   D = JSON.parse(json);
   D.ledger ??= [];
   D.pools ??= [];
+  D.profiles ??= {};
   D.projects.forEach(p => { p.funds ??= []; p.pay ??= {}; });
 }
 
