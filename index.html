@@ -4,36 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>เหรัญญิกห้องเรียน</title>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@300;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef3f2;--card:#fff;--ink:#17302d;--mute:#5d7370;--line:#d3dfdd;--main:#0f6b5f;--g:#d9f2e1;--y:#fff0bd;--r:#ffdcd8;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1c1a;--card:#172826;--ink:#e6f1ef;--mute:#9db5b1;--line:#2b423f;--main:#2f9d8d;--g:#1c4a30;--y:#544611;--r:#5a2824;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Sarabun","Noto Sans Thai",system-ui,sans-serif}
-main{max-width:760px;margin:auto;padding:12px}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}h1{font-size:1.3rem;margin:6px 0}h2{font-size:1.05rem;margin:0 0 8px}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
-button,input,select,.btn{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 10px}
-button,.btn{cursor:pointer;text-decoration:none;display:inline-block}.p{background:var(--main);border-color:var(--main);color:#fff}
-.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;align-items:center}.row>input{flex:1;min-width:90px}
-.st{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;margin:4px 0;border:0;border-radius:8px;padding:9px 10px}
-.g{background:var(--g)}.y{background:var(--y)}.r{background:var(--r)}
-.big{font-size:2rem;font-weight:700}.mute{color:var(--mute);font-size:.9rem}
-img{max-width:260px;width:100%;display:block;margin:8px auto;background:#fff;border-radius:8px}
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(94vw,460px)}
-textarea{width:100%;font:inherit;background:var(--card);color:var(--ink)}
+:root{--bg:#f4f1ff;--card:#fff;--ink:#2d2350;--line:#e4ddfb;--main:#6d4aff;--g:#d8f8e6;--y:#fff1c2;--r:#ffe0ea;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#171327;--card:#231d3a;--ink:#f1edff;--line:#3a3160;--g:#1d4a35;--y:#53440f;--r:#57233a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.5 Mitr,"Noto Sans Thai",sans-serif}
+main{max-width:800px;margin:auto;padding:10px}
+h1{font-size:1.2rem;margin:0}
+header,.hero{background:linear-gradient(120deg,#6d4aff,#ff5fa2);color:#fff;border-radius:22px;padding:14px;margin:10px 0}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:10px;margin:10px 0}
+button,input,select,textarea,.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+button,.btn,summary{cursor:pointer;text-decoration:none;font-weight:500}
+.on,.p{background:var(--main);color:#fff}
+.hero b{font-size:2.2rem;display:block;font-weight:500}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
+.row input{flex:1;min-width:80px}
+.sheet{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{border:1px solid var(--line);padding:6px;text-align:center;background:var(--card);white-space:nowrap}
+thead th{position:sticky;top:0;z-index:2;background:var(--main);color:#fff}
+.nm{position:sticky;left:0;z-index:1;text-align:left;white-space:normal;min-width:130px;max-width:160px}
+thead .nm{z-index:3}
+tr.g td{background:var(--g)}tr.y td{background:var(--y)}tr.r td{background:var(--r)}
+input[type=checkbox]{width:26px;height:26px;accent-color:#16a36a;vertical-align:middle}
+td input[type=number]{width:62px;margin-left:4px}
+img{display:block;max-width:260px;width:100%;margin:8px auto;background:#fff}
+dialog{background:var(--card);color:var(--ink);border:0;border-radius:18px;width:min(94vw,440px)}
+textarea{width:100%}
 </style>
 </head>
 <body>
-<main id="app">กำลังโหลด…</main>
+<main id="app">⏳ กำลังโหลด…</main>
 <dialog id="dlg"></dialog>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-// ===== ตั้งค่าตรงนี้ =====
-const FIREBASE = {apiKey:"AIzaSyCTez_LUKb6QXbx9Rxj1Zh33vt_jRWqoqk",authDomain:"class-treasurer.firebaseapp.com",projectId:"class-treasurer",storageBucket:"class-treasurer.firebasestorage.app",messagingSenderId:"1095080725532",appId:"1:1095080725532:web:bc946487fce312789623d9"};
-const EMAIL = "treasurer@class.app";
-const TRIAL_PIN = "";
-// =========================
+const EMAIL="treasurer@class.app";
+firebase.initializeApp({apiKey:"AIzaSyCTez_LUKb6QXbx9Rxj1Zh33vt_jRWqoqk",authDomain:"class-treasurer.firebaseapp.com",projectId:"class-treasurer",appId:"1:1095080725532:web:bc946487fce312789623d9"});
 const NAMES=`1 นายกิตติภณ ยินดีรัมย์
 2 นายชาคริต จอกทอง
 3 นายชาญชัย ทองอ้ม
@@ -63,75 +73,147 @@ const NAMES=`1 นายกิตติภณ ยินดีรัมย์
 28 นางสาวสิริญากร อรชัย
 29 นางสาวสุพิชญา มวลศรี
 30 นางสาวโสรญา บุญพา`;
+const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const parse=t=>t.split("\n").map(l=>l.trim().match(/^(\d+)[.\s]+(.+)$/)).filter(Boolean).map(m=>({id:uid(),n:+m[1],name:m[2]}));
-const seed=()=>({students:parse(NAMES).map(s=>({...s,id:"s"+s.n})),projects:[{id:"p1",name:"ค่าห้อง",archived:false,qr:"",funds:[{id:"f1",name:"กอง 1",amt:50},{id:"f2",name:"กอง 2",amt:100}],pay:{}}],ledger:[]});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const $=s=>document.querySelector(s), baht=n=>n.toLocaleString("th-TH")+" บาท";
-let D=seed(),admin=false,cur="",q="",ref=null,auth=null,ready=!FIREBASE;
+const baht=n=>n.toLocaleString("th-TH")+" บาท";
+const parse=t=>t.split("\n").map(l=>l.trim().match(/^(\d+)[.\s]+(.+)$/)).filter(Boolean).map(m=>({id:uid(),n:+m[1],name:m[2]}));
+let D={students:parse(NAMES).map(s=>({...s,id:"s"+s.n})),projects:[{id:"p1",name:"ค่าห้อง",archived:false,qr:"",funds:[{id:"f1",name:"กอง 1",amt:50},{id:"f2",name:"กอง 2",amt:100}],pay:{}}],ledger:[]};
+let admin=false,ready=false,cur="",q="",flt="all",way="c",qrOpen=false;
+const auth=firebase.auth(),ref=firebase.firestore().doc("class/data");
+ref.onSnapshot(s=>{if(s.exists)D=JSON.parse(s.data().json);ready=s.exists||!s.metadata.fromCache;render()},e=>alert("โหลดข้อมูลไม่ได้: "+e.message));
+auth.onAuthStateChanged(u=>{admin=!!u&&u.email===EMAIL;render()});
 
-if(FIREBASE){
-  firebase.initializeApp(FIREBASE);auth=firebase.auth();ref=firebase.firestore().doc("class/data");
-  ref.onSnapshot(s=>{if(s.exists)D=JSON.parse(s.data().json);ready=s.exists||!s.metadata.fromCache;render()},e=>alert("โหลดข้อมูลไม่ได้: "+e.message));
-  auth.onAuthStateChanged(u=>{admin=!!u&&u.email===EMAIL;render()});
-}else{
-  try{D=JSON.parse(localStorage.getItem("treasurer"))||D}catch(e){}
-  addEventListener("storage",()=>{D=JSON.parse(localStorage.getItem("treasurer"))||D;render()});
-}
-function save(){
-  if(!admin||!ready)return alert("ยังโหลดข้อมูลไม่เสร็จ ลองใหม่อีกครั้ง");
-  try{localStorage.setItem("treasurer",JSON.stringify(D))}catch(e){alert("พื้นที่เครื่องเต็ม บันทึกในเครื่องไม่ได้")}
-  if(ref)ref.set({json:JSON.stringify(D)}).catch(e=>alert("บันทึกออนไลน์ไม่สำเร็จ: "+e.message));
-  render();
-}
 const project=()=>D.projects.find(p=>p.id===cur)||D.projects.find(p=>!p.archived)||D.projects[0];
+const val=x=>(x?.c||0)+(x?.t||0);
 function stat(p,s){
   let paid=0,due=0;
-  for(const f of p.funds){const x=p.pay[s.id]?.[f.id]||{},v=(x.c||0)+(x.t||0);paid+=v;due+=Math.max(0,f.amt-v)}
-  return{paid,due,c:p.funds.length&&!due?"g":paid?"y":"r",label:p.funds.length&&!due?"จ่ายครบ":paid?"ขาด "+baht(due):"ยังไม่จ่าย ("+baht(due)+")"};
+  p.funds.forEach(f=>{const v=val(p.pay[s.id]?.[f.id]);paid+=v;due+=Math.max(0,f.amt-v)});
+  return{paid,due,c:p.funds.length&&!due?"g":paid?"y":"r"};
 }
 function totals(){
-  let cash=0,bank=0,inc=0,out=0;const funds=[];
-  for(const p of D.projects)for(const f of p.funds){let sum=0;for(const s of Object.values(p.pay)){const x=s[f.id];if(x){cash+=x.c||0;bank+=x.t||0;sum+=(x.c||0)+(x.t||0)}}funds.push([p.name+" / "+f.name,sum])}
-  for(const l of D.ledger){const v=l.type==="in"?l.amt:-l.amt;l.type==="in"?inc+=l.amt:out+=l.amt;l.way==="t"?bank+=v:cash+=v}
-  return{cash,bank,inc,out,funds};
+  let c=0,t=0;const funds=[];
+  D.projects.forEach(p=>p.funds.forEach(f=>{let sum=0;Object.values(p.pay).forEach(m=>{const x=m[f.id];c+=x?.c||0;t+=x?.t||0;sum+=val(x)});funds.push(p.name+" / "+f.name+": "+baht(sum))}));
+  D.ledger.forEach(l=>{const v=l.type==="in"?l.amt:-l.amt;l.way==="t"?t+=v:c+=v});
+  return{c,t,funds};
 }
-function list(){
+function save(){
+  if(!admin||!ready)return alert("ยังโหลดข้อมูลไม่เสร็จ ลองใหม่");
+  ref.set({json:JSON.stringify(D)}).catch(e=>alert("บันทึกไม่สำเร็จ: "+e.message));
+  render();
+}
+function table(){
   const p=project();if(!p)return"ยังไม่มีโปรเจกต์";
   const k=q.trim();
-  return D.students.slice().sort((a,b)=>a.n-b.n).filter(s=>!k||(/^\d+$/.test(k)?s.n===+k:s.name.includes(k))).map(s=>{const t=stat(p,s);
-    const detail=k?"<br><small>"+p.funds.map(f=>{const x=p.pay[s.id]?.[f.id]||{};return esc(f.name)+" "+((x.c||0)+(x.t||0))+"/"+f.amt}).join(", ")+"</small>":"";
-    return`<button class="st ${t.c}" data-a="student" data-id="${s.id}"><span>${s.n}. ${esc(s.name)}${detail}</span><b>${t.label}</b></button>`}).join("")||"ไม่พบชื่อหรือเลขที่นี้";
+  const rows=D.students.slice().sort((a,b)=>a.n-b.n).filter(s=>(!k||(/^\d+$/.test(k)?s.n===+k:s.name.includes(k)))&&(flt==="all"||stat(p,s).c===flt));
+  const sum=p.funds.map(f=>D.students.reduce((a,s)=>a+val(p.pay[s.id]?.[f.id]),0));
+  return`<div class="sheet"><table><thead><tr><th class="nm">ชื่อ</th>${p.funds.map(f=>`<th>${esc(f.name)}<br>${f.amt} บ.</th>`).join("")}<th>จ่ายรวม</th><th>สถานะ</th></tr></thead><tbody>
+  ${rows.map(s=>{const t=stat(p,s);
+    return`<tr class="${t.c}"><td class="nm">${s.n}. ${esc(s.name)} ${admin?`<button data-a="student" data-id="${esc(s.id)}">✏️</button>`:""}</td>
+    ${p.funds.map(f=>{const x=p.pay[s.id]?.[f.id],v=val(x),key=esc(s.id+"|"+f.id),icon=(x?.c?"💵":"")+(x?.t?"📲":"");
+      return`<td>${admin?`<input type="checkbox" data-tick="${key}" ${v>=f.amt?"checked":""}><input type="number" inputmode="numeric" min="0" data-amt="${key}" value="${v||""}" placeholder="0">`:(v>=f.amt?"✅ ":v?"⏳ ":"❌ ")+v} ${icon}</td>`}).join("")}
+    <td><b>${t.paid}</b></td><td>${t.c==="g"?"🥳 ครบ":(t.c==="y"?"🐣":"🥺")+" ขาด "+t.due}${admin&&t.due?`<br><button data-a="full" data-id="${esc(s.id)}">จ่ายครบ ✔</button>`:""}</td></tr>`}).join("")}
+  <tr><th class="nm">💰 รวมทั้งห้อง</th>${sum.map(v=>`<th>${v}</th>`).join("")}<th>${sum.reduce((a,b)=>a+b,0)}</th><th></th></tr></tbody></table></div>`;
 }
 function render(){
-  const p=project(),T=totals(),A=admin;
-  $("#app").innerHTML=`<header><h1>เหรัญญิกห้องเรียน</h1><button data-a="${A?"lock":"unlock"}">${A?"ออกจากโหมดเหรัญญิก":"🔒 เหรัญญิก"}</button></header>
-  ${FIREBASE?"":'<p class="mute">โหมดทดลอง: ข้อมูลอยู่ในเครื่องนี้เท่านั้น เพื่อนยังไม่เห็น</p>'}
-  <section><div class="mute">เงินคงเหลือสุทธิของห้อง</div><div class="big">${baht(T.cash+T.bank)}</div>
-  <div>เงินสด ${baht(T.cash)}<br>เงินโอนในบัญชี ${baht(T.bank)}</div>
-  <details><summary>ยอดแยกตามกอง</summary>${T.funds.map(f=>`<div>${esc(f[0])}: ${baht(f[1])}</div>`).join("")}</details></section>
-  <section><div class="row"><select id="proj">${D.projects.map(x=>`<option value="${x.id}" ${x===p?"selected":""}>${x.archived?"📦 คลัง: ":""}${esc(x.name)}</option>`).join("")}</select>
-  ${A?`<button data-a="newp">+ โปรเจกต์</button>${p?`<button data-a="editp">แก้โปรเจกต์/กอง</button><button data-a="arch">${p.archived?"นำออกจากคลัง":"เก็บเข้าคลัง"}</button><button data-a="delp">ลบ</button>`:""}`:""}</div>
-  <div class="row"><input id="q" placeholder="ค้นหาด้วยเลขที่หรือชื่อ" value="${esc(q)}"></div>
-  <div id="list">${list()}</div>${A?'<div class="row"><button data-a="adds">+ เพิ่มรายชื่อ (หลายคนได้)</button></div>':""}</section>
-  ${p&&(p.qr||A)?`<section><h2>QR พร้อมเพย์</h2>${p.qr?`<img src="${esc(p.qr)}" alt="QR พร้อมเพย์"><div class="row"><a class="btn p" href="${esc(p.qr)}" download="promptpay-qr.png">บันทึกรูป QR Code</a></div><div class="mute">ถ้าปุ่มไม่ทำงาน ให้กดค้างที่รูปแล้วเลือกบันทึก</div>`:""}${A?'<label>อัปโหลดรูป QR <input type="file" id="qr" accept="image/*"></label>':""}</section>`:""}
-  <section><h2>รายรับ-รายจ่าย / เงินทอน</h2><div>เอาเข้า ${baht(T.inc)}, จ่ายออก ${baht(T.out)}</div>
-  ${A?`<div class="row"><select id="lt"><option value="out">จ่ายออก/ทอน</option><option value="in">เอาเข้า</option></select><select id="lw"><option value="c">เงินสด</option><option value="t">บัญชี</option></select><input id="ln" placeholder="เหตุผล"><input id="la" type="number" min="0" placeholder="บาท"><button class="p" data-a="addl">บันทึก</button></div>`:""}
-  ${D.ledger.slice().reverse().map(l=>`<div class="row"><span>${esc(l.date)} ${esc(l.note)} <b>${l.type==="in"?"+":"−"}${l.amt}</b> (${l.way==="t"?"บัญชี":"สด"})</span>${A?`<button data-a="dell" data-id="${esc(l.id)}">ลบ</button>`:""}</div>`).join("")}</section>
-  ${A?'<section><h2>สำรองข้อมูล</h2><div class="row"><button data-a="exp">Export JSON</button><label>Import <input type="file" id="imp" accept=".json"></label></div></section>':""}`;
+  const p=project(),T=totals(),A=admin,old=$(".sheet"),x=old?.scrollLeft||0,y=old?.scrollTop||0;
+  const count=k=>p?D.students.filter(s=>k==="all"||stat(p,s).c===k).length:0;
+  $("#app").innerHTML=`<header><h1>🐷 เหรัญญิกห้องเรียน ✨</h1><button data-a="${A?"lock":"unlock"}">${A?"🔓 ออก":"🔒 เหรัญญิก"}</button></header>
+  <section><details id="qrbox" ${qrOpen?"open":""}><summary>📸 QR พร้อมเพย์ (กดเปิด/ปิด)</summary>${p?.qr?`<img src="${esc(p.qr)}" alt="QR"><a class="btn" href="${esc(p.qr)}" download="qr.png">💾 บันทึกรูป</a>`:"<p>ยังไม่มีรูป QR</p>"}${A&&p?'<p>อัปโหลดรูป <input type="file" id="qr" accept="image/*"></p>':""}</details></section>
+  <div class="hero">👑 เงินคงเหลือทั้งห้อง (ทุกโปรเจกต์)<b>${baht(T.c+T.t)}</b>💵 สด ${baht(T.c)} &nbsp; 📲 โอน ${baht(T.t)}</div>
+  <section><div class="row"><select id="proj">${D.projects.map(o=>`<option value="${esc(o.id)}" ${o===p?"selected":""}>${o.archived?"📦 ":"📁 "}${esc(o.name)}</option>`).join("")}</select>
+  ${A?`<button data-a="newp">➕ โปรเจกต์</button>${p?`<button data-a="editp">⚙️ กอง</button><button data-a="arch">${p.archived?"นำออกจากคลัง":"📦 เก็บเข้าคลัง"}</button><button data-a="delp">🗑️</button>`:""}`:""}</div>
+  <div class="row">${[["all","🌈 ทั้งหมด"],["g","🥳 ครบ"],["y","🐣 ไม่ครบ"],["r","🥺 ยังไม่จ่าย"]].map(([k,l])=>`<button data-a="flt" data-id="${k}" class="${flt===k?"on":""}">${l} ${count(k)}</button>`).join("")}</div>
+  <div class="row"><input id="q" placeholder="🔍 เลขที่หรือชื่อ" value="${esc(q)}">${A?`<select id="way"><option value="c">💵 ติ๊กเป็นเงินสด</option><option value="t" ${way==="t"?"selected":""}>📲 ติ๊กเป็นเงินโอน</option></select>`:""}</div>
+  <div id="list">${table()}</div>${A?'<div class="row"><button data-a="adds">➕ เพิ่มรายชื่อ</button></div>':""}</section>
+  <section><details><summary>📊 ยอดรวมทุกกอง</summary>${T.funds.map(f=>`<div>${esc(f)}</div>`).join("")}</details></section>
+  <section><b>🧾 รายรับ-รายจ่าย</b>
+  ${A?'<div class="row"><select id="lt"><option value="out">จ่ายออก/ทอน</option><option value="in">เอาเข้า</option></select><select id="lw"><option value="c">สด</option><option value="t">บัญชี</option></select><input id="ln" placeholder="เหตุผล"><input id="la" type="number" min="0" placeholder="บาท"><button class="p" data-a="addl">บันทึก</button></div>':""}
+  ${D.ledger.slice().reverse().map(l=>`<div class="row">${esc(l.date)} ${esc(l.note)} <b>${l.type==="in"?"+":"−"}${+l.amt}</b> (${l.way==="t"?"บัญชี":"สด"}) ${A?`<button data-a="dell" data-id="${esc(l.id)}">ลบ</button>`:""}</div>`).join("")}</section>
+  ${A?'<section>💾 <button data-a="exp">สำรองข้อมูล</button> นำเข้า <input type="file" id="imp" accept=".json"></section>':""}`;
+  $("#qrbox").ontoggle=e=>qrOpen=e.target.open;
+  const now=$(".sheet");if(now){now.scrollLeft=x;now.scrollTop=y}
+}
+function setAmount(sid,f,v){
+  const m=project().pay[sid]??={},r=m[f.id]??={c:0,t:0},other=way==="c"?"t":"c";
+  r[way]=(r[way]||0)+v-val(r);
+  if(r[way]<0){r[other]=Math.max(0,(r[other]||0)+r[way]);r[way]=0}
 }
 function dialog(html,ok){
-  const d=$("#dlg");d.innerHTML=`<form method="dialog">${html}<div class="row"><button class="p" value="ok">บันทึก</button><button value="no" formnovalidate>ปิด</button></div></form>`;
+  const d=$("#dlg");
+  d.innerHTML=`<form method="dialog">${html}<div class="row"><button class="p" value="ok">ตกลง</button><button value="no" formnovalidate>ปิด</button></div></form>`;
   d.returnValue="";d.onclose=()=>{if(d.returnValue==="ok")ok()};d.showModal();
 }
 function student(s){
   const p=project();
-  dialog(`<div class="row"><input id="sn" type="number" value="${+s.n}" aria-label="เลขที่"><input id="sm" value="${esc(s.name)}" aria-label="ชื่อ"></div>
-  ${p?p.funds.map(f=>{const x=p.pay[s.id]?.[f.id]||{};return`<b>${esc(f.name)} (${f.amt} บาท)</b><div class="row">สด<input type="number" min="0" data-f="${f.id}" data-w="c" value="${x.c||""}">โอน<input type="number" min="0" data-f="${f.id}" data-w="t" value="${x.t||""}"></div>`}).join(""):""}
+  dialog(`<div class="row"><input id="sn" type="number" value="${+s.n}"><input id="sm" value="${esc(s.name)}"></div>
+  ${p.funds.map(f=>{const x=p.pay[s.id]?.[f.id]||{};return`<b>${esc(f.name)} (${f.amt})</b><div class="row">💵<input type="number" min="0" data-f="${esc(f.id)}" data-w="c" value="${x.c||""}">📲<input type="number" min="0" data-f="${esc(f.id)}" data-w="t" value="${x.t||""}"></div>`}).join("")}
   <button type="button" id="ds">ลบรายชื่อนี้</button>`,()=>{
     s.n=+$("#sn").value;s.name=$("#sm").value.trim();
-    document.querySelectorAll("[data-f]").forEach(i=>{const m=p.pay[s.id]??={};(m[i.dataset.f]??={})[i.dataset.w]=Math.max(0,+i.value||0)});save()});
-  $("#ds").onclick=()=>{if(!confirm("ลบ "+s.name+" และยอดจ่ายทั้งหมดของคนนี้?"))return;D.students=D.students.filter(x=>x.id!==s.id);D.projects.forEach(x=>delete x.pay[s.id]);$("#dlg").close();save()};
+    document.querySelectorAll("[data-f]").forEach(i=>{const m=p.pay[s.id]??={};(m[i.dataset.f]??={})[i.dataset.w]=Math.max(0,+i.value||0)});
+    save()});
+  $("#ds").onclick=()=>{if(!confirm("ลบ "+s.name+" ?"))return;D.students=D.students.filter(o=>o.id!==s.id);D.projects.forEach(o=>delete o.pay[s.id]);$("#dlg").close();save()};
+}
+function editProject(p){
+  const line=f=>`<div class="row fund" data-id="${esc(f.id)}"><input value="${esc(f.name)}"><input type="number" min="0" value="${+f.amt}"><button type="button" onclick="if(confirm('ลบกองนี้?'))this.parentNode.remove()">ลบ</button></div>`;
+  dialog(`<div class="row"><input id="pn" required value="${esc(p.name)}" placeholder="ชื่อโปรเจกต์"></div><div id="fs">${p.funds.map(line).join("")}</div><button type="button" id="af">➕ เพิ่มกอง</button>`,()=>{
+    p.name=$("#pn").value;
+    p.funds=[...document.querySelectorAll(".fund")].map(r=>{const i=r.querySelectorAll("input");return{id:r.dataset.id,name:i[0].value,amt:+i[1].value||0}});
+    const ids=p.funds.map(f=>f.id);
+    Object.values(p.pay).forEach(m=>Object.keys(m).forEach(k=>ids.includes(k)||delete m[k]));
+    if(!D.projects.includes(p))D.projects.push(p);
+    cur=p.id;save()});
+  $("#af").onclick=()=>$("#fs").insertAdjacentHTML("beforeend",line({id:uid(),name:"กองใหม่",amt:0}));
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-a]");if(!b)return;
+  const a=b.dataset.a,id=b.dataset.id,p=project();
+  if(a==="flt"){flt=id;return render()}
+  if(a==="unlock")return dialog('<div class="row"><input id="pin" type="password" inputmode="numeric" placeholder="รหัสเหรัญญิก"></div>',()=>auth.signInWithEmailAndPassword(EMAIL,$("#pin").value).catch(()=>alert("รหัสไม่ถูก หรือเน็ตมีปัญหา")));
+  if(a==="lock")return auth.signOut();
+  if(!admin)return;
+  if(a==="full"){p.funds.forEach(f=>{if(val(p.pay[id]?.[f.id])<f.amt)setAmount(id,f,f.amt)});save()}
+  if(a==="student")student(D.students.find(s=>s.id===id));
+  if(a==="newp")editProject({id:uid(),name:"",archived:false,qr:"",funds:[],pay:{}});
+  if(a==="editp")editProject(p);
+  if(a==="arch"){p.archived=!p.archived;save()}
+  if(a==="delp"&&confirm("ลบโปรเจกต์ "+p.name+" และยอดทั้งหมด?")){D.projects=D.projects.filter(o=>o!==p);save()}
+  if(a==="adds")dialog('<p>บรรทัดละคน: เลขที่ เว้นวรรค ชื่อ</p><textarea id="bulk" rows="6"></textarea>',()=>{D.students.push(...parse($("#bulk").value));save()});
+  if(a==="addl"){
+    const amt=+$("#la").value,note=$("#ln").value.trim();
+    if(!(amt>0)||!note)return alert("ใส่เหตุผลและยอดเงิน");
+    D.ledger.push({id:uid(),type:$("#lt").value,way:$("#lw").value,note,amt,date:new Date().toLocaleDateString("th-TH")});save()}
+  if(a==="dell"&&confirm("ลบรายการนี้?")){D.ledger=D.ledger.filter(l=>l.id!==id);save()}
+  if(a==="exp"){const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));l.download="backup.json";l.click()}
+});
+document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;$("#list").innerHTML=table()}});
+document.addEventListener("change",async e=>{
+  const t=e.target;
+  if(t.id==="proj"){cur=t.value;return render()}
+  if(t.id==="way"){way=t.value;return}
+  if(!admin)return;
+  const key=t.dataset.tick||t.dataset.amt;
+  if(key){
+    const [sid,fid]=key.split("|"),f=project().funds.find(o=>o.id===fid);
+    if(t.dataset.tick){
+      if(!t.checked&&!confirm("ล้างยอดช่องนี้เป็น 0 ?")){t.checked=true;return}
+      setAmount(sid,f,t.checked?f.amt:0);
+    }else setAmount(sid,f,Math.max(0,+t.value||0));
+    return setTimeout(()=>{const k=document.activeElement?.dataset?.amt;save();if(k)$(`[data-amt="${k}"]`)?.focus({preventScroll:true})},0);
+  }
+  if(!t.files?.[0])return;
+  if(t.id==="qr"){
+    const img=await createImageBitmap(t.files[0]),z=Math.min(1,700/Math.max(img.width,img.height)),c=document.createElement("canvas");
+    c.width=img.width*z;c.height=img.height*z;c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    const p=project(),before=p.qr;p.qr=c.toDataURL("image/png");
+    if(JSON.stringify(D).length>900000){p.qr=before;return alert("รูปใหญ่เกินไป ให้ครอปเฉพาะ QR")}
+    qrOpen=true;save()}
+  if(t.id==="imp"){try{const n=JSON.parse(await t.files[0].text());if(!n.students||!n.projects||!n.ledger)throw 0;if(confirm("แทนที่ข้อมูลทั้งหมด?")){D=n;save()}}catch(err){alert("ไฟล์ไม่ถูกต้อง")}}
+});
+render();
+</script>
+</body>
+</html>lter(x=>x.id!==s.id);D.projects.forEach(x=>delete x.pay[s.id]);$("#dlg").close();save()};
 }
 function editProject(p){
   const line=f=>`<div class="row fund" data-id="${f.id}"><input value="${esc(f.name)}" aria-label="ชื่อกอง"><input type="number" min="0" value="${+f.amt}" aria-label="บาท"><button type="button" onclick="if(confirm('ลบกองนี้และยอดของกองนี้?'))this.parentNode.remove()">ลบ</button></div>`;
