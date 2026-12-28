@@ -15,6 +15,10 @@ header,.hero{background:linear-gradient(120deg,#6d4aff,#ff5fa2);color:#fff;borde
 .hero.pool{background:linear-gradient(120deg,#1f9d62,#2b78e4)}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px}
 h1{font-size:1.2rem;margin:0}.hero b{display:block;font-size:2.1rem}
+.pinbar{position:sticky;top:6px;z-index:40;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;background:linear-gradient(120deg,#1b1530,#3d2b7a);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:10px 14px;margin:6px 0 10px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.pinbar b{font-size:1.15rem}
+.pinbar .sub{font-size:.88rem;opacity:.92}
+.pinbar button{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.28)}
 .box,.pc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;margin:8px 0}
 button,input,select,textarea,.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px;max-width:100%;text-decoration:none}
 .on{background:#6d4aff;color:#fff}
@@ -50,14 +54,15 @@ const auth=firebase.auth(),ref=firebase.firestore().doc("class/data");
 const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const baht=n=>n.toLocaleString("th-TH")+" บาท",val=x=>(x?.c||0)+(x?.t||0);
-let D={students:[],projects:[],ledger:[],pools:[]},admin=false,ready=false,cur="",q="",flt="all",qrOpen=false,poolFilter="all";
+let D={students:[],projects:[],ledger:[],pools:[],pinnedId:""},admin=false,ready=false,cur="",q="",flt="all",qrOpen=false,poolFilter="all";
 const slow=setTimeout(()=>{const t=$("#loadtext");if(t)t.textContent="โหลดนานผิดปกติ เช็กเน็ตแล้วรีเฟรช"},10000);
 function normalizeData(raw){
-  const d=Object.assign({students:[],projects:[],ledger:[],pools:[]},raw||{});
+  const d=Object.assign({students:[],projects:[],ledger:[],pools:[],pinnedId:""},raw||{});
   d.students=Array.isArray(d.students)?d.students:[];
   d.projects=Array.isArray(d.projects)?d.projects:[];
   d.ledger=Array.isArray(d.ledger)?d.ledger:[];
   d.pools=Array.isArray(d.pools)?d.pools:[];
+  d.pinnedId=typeof d.pinnedId==="string"?d.pinnedId:"";
   d.projects.forEach(p=>{p.funds=Array.isArray(p.funds)?p.funds:[];p.pay=p.pay&&typeof p.pay==="object"?p.pay:{};});
   return d;
 }
@@ -70,6 +75,13 @@ function poolTx(pid){return D.pools.filter(x=>x.pid===pid)}
 function poolSum(pid){
   let c=0,t=0;
   poolTx(pid).forEach(x=>{const v=x.type==="in"?+x.amt:-+x.amt;x.way==="t"?t+=v:c+=v});
+  return{c,t,total:c+t};
+}
+function projectSum(o){
+  if(!o)return{c:0,t:0,total:0};
+  if(isPool(o))return poolSum(o.id);
+  let c=0,t=0;
+  o.funds.forEach(f=>{Object.values(o.pay).forEach(m=>{const x=m[f.id];c+=x?.c||0;t+=x?.t||0})});
   return{c,t,total:c+t};
 }
 function stat(p,s){
@@ -121,6 +133,22 @@ function poolView(p){
     ${txs.length?txs.map(x=>`<div class="tx"><div><div><b>${esc(x.note||"รายการ")}</b> · <small>${esc(x.date)}</small></div><small>${x.way==="t"?"📲 โอน":"💵 สด"}</small></div><div class="row" style="margin:0"><span class="${x.type==="in"?"in":"out"}">${x.type==="in"?"+":"−"}${baht(+x.amt)}</span>${admin?`<button data-a="delpool" data-id="${esc(x.id)}">ลบ</button>`:""}</div></div>`).join(""):"<p>ยังไม่มีรายการ</p>"}
   </div>`;
 }
+function pinBarHtml(){
+  const pinProj=D.projects.find(o=>o.id===D.pinnedId);
+  if(!pinProj)return"";
+  const ps=projectSum(pinProj);
+  const isCurrent=project()?.id===pinProj.id;
+  return`<div class="pinbar">
+    <div>
+      <div class="sub">📌 ปักหมุดไว้ · ${isPool(pinProj)?"🏦 ":"📁 "}${esc(pinProj.name)}</div>
+      <b>${baht(ps.total)}</b> <span class="sub">💵 ${baht(ps.c)} · 📲 ${baht(ps.t)}</span>
+    </div>
+    <div class="row" style="margin:0">
+      ${!isCurrent?`<button type="button" data-a="jumpPin">เปิดดู</button>`:""}
+      ${admin?`<button type="button" data-a="unpin">เลิกปักหมุด</button>`:""}
+    </div>
+  </div>`;
+}
 function render(){
   const p=project(),A=admin;let c=0,t=0;
   D.projects.forEach(o=>{
@@ -138,11 +166,13 @@ function render(){
   const heroBank=poolMode?ps.t:t;
   const heroTitle=poolMode?("🏦 เงินใน "+esc(p.name)):"👑 เงินคงเหลือทั้งห้อง";
   const count=k=>p&&!poolMode?D.students.filter(s=>k==="all"||stat(p,s).c===k).length:0;
+  const isPinned=!!(p&&D.pinnedId===p.id);
   $("#app").innerHTML=`<header><h1>🐷 เงินห้องเรียน ✨</h1><button data-a="${A?"lock":"unlock"}">${A?"🔓 ออก":"🔒 เหรัญญิก"}</button></header>
+  ${pinBarHtml()}
   <details class="box" id="qrbox" ${qrOpen?"open":""}><summary>📸 QR พร้อมเพย์ (กดเปิด/ปิด)</summary>${p?.qr?`<img src="${esc(p.qr)}" alt="QR"><div class="row" style="justify-content:center"><button type="button" class="btn" data-a="saveqr">💾 บันทึกรูป</button>${A?'<button type="button" data-a="delqr">🗑️ ลบรูป QR</button>':""}</div>`:"<p>ยังไม่มีรูป</p>"}${A&&p?'<p><input type="file" id="qr" accept="image/*"></p>':""}</details>
   <div class="hero ${poolMode?"pool":""}">${heroTitle}<b>${baht(heroTotal)}</b>💵 สด ${baht(heroCash)} · 📲 โอน ${baht(heroBank)}</div>
-  <div class="row"><select id="proj">${D.projects.map(o=>`<option value="${esc(o.id)}" ${o===p?"selected":""}>${o.archived?"📦 ":(isPool(o)?"🏦 ":"📁 ")}${esc(o.name)}</option>`).join("")}</select>
-  ${A?`<button data-a="newp">➕ โปรเจกต์</button><button data-a="renamep">✏️ ชื่อโปรเจกต์</button>${p&&!poolMode?`<button data-a="editp">⚙️ กอง</button>`:""}<button data-a="arch">📦 เก็บ/นำออก</button><button data-a="delp">🗑️</button>`:""}</div>
+  <div class="row"><select id="proj">${D.projects.map(o=>`<option value="${esc(o.id)}" ${o===p?"selected":""}>${o.id===D.pinnedId?"📌 ":(o.archived?"📦 ":(isPool(o)?"🏦 ":"📁 "))}${esc(o.name)}</option>`).join("")}</select>
+  ${A?`<button data-a="pin">${isPinned?"📍 เลิกปักหมุด":"📌 ปักหมุด"}</button><button data-a="newp">➕ โปรเจกต์</button><button data-a="renamep">✏️ ชื่อโปรเจกต์</button>${p&&!poolMode?`<button data-a="editp">⚙️ กอง</button>`:""}<button data-a="arch">📦 เก็บ/นำออก</button><button data-a="delp">🗑️</button>`:""}</div>
   ${poolMode?poolView(p):`
   <div class="row">${[["all","🌈 ทั้งหมด"],["g","🥳 ครบ"],["y","🐣 ไม่ครบ"],["r","🥺 ยังไม่จ่าย"]].map(([k,l])=>`<button data-a="flt" data-id="${k}" class="${flt===k?"on":""}">${l} ${count(k)}</button>`).join("")}<input id="q" placeholder="🔍 เลขที่หรือชื่อ" value="${esc(q)}"></div>
   ${A?"<p>แตะช่องกอง: 💵 สด → 📲 โอน → 🚫 ไม่ต้องจ่าย → ❌ ล้าง</p>":""}
@@ -195,6 +225,7 @@ function renameProject(p){
 document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-a]");if(!b)return;
   const a=b.dataset.a,id=b.dataset.id,p=project();
+  if(a==="jumpPin"&&D.pinnedId){cur=D.pinnedId;poolFilter="all";return render()}
   if(a==="saveqr"){
     if(!p?.qr)return;
     try{
@@ -214,6 +245,8 @@ document.addEventListener("click",async e=>{
   if(a==="unlock")return dialog('<div class="row"><input id="pin" type="password" inputmode="numeric" placeholder="รหัส"></div>',()=>auth.signInWithEmailAndPassword(EMAIL,$("#pin").value).catch(()=>alert("รหัสไม่ถูก หรือเน็ตมีปัญหา")));
   if(a==="lock")return auth.signOut();
   if(!admin||!ready)return;
+  if(a==="pin"&&p){D.pinnedId=D.pinnedId===p.id?"":p.id;save();return}
+  if(a==="unpin"){D.pinnedId="";save();return}
   if(a==="delqr"&&p?.qr&&confirm("ลบรูป QR ของโปรเจกต์นี้?")){p.qr="";save();return}
   if(a==="tap"&&p&&!isPool(p)){
     const f=p.funds.find(o=>o.id===b.dataset.f),m=p.pay[id]??={},r=m[f.id]||{},v=val(r);
@@ -228,7 +261,7 @@ document.addEventListener("click",async e=>{
   if(a==="renamep")renameProject(p);
   if(a==="editp"&&p&&!isPool(p))editProject(p,false);
   if(a==="arch"&&p){p.archived=!p.archived;save()}
-  if(a==="delp"&&p&&confirm("ลบโปรเจกต์ "+p.name+" ?")){D.projects=D.projects.filter(o=>o!==p);D.pools=D.pools.filter(x=>x.pid!==p.id);save()}
+  if(a==="delp"&&p&&confirm("ลบโปรเจกต์ "+p.name+" ?")){if(D.pinnedId===p.id)D.pinnedId="";D.projects=D.projects.filter(o=>o!==p);D.pools=D.pools.filter(x=>x.pid!==p.id);save()}
   if(a==="addpool"&&p){
     const amt=+$("#pa").value,note=$("#pn_note").value.trim()||($("#pt").value==="in"?"ฝากเข้า":"ถอนออก");
     if(!(amt>0))return alert("ใส่ยอดเงินมากกว่า 0");
