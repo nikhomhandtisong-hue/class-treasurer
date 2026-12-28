@@ -11,7 +11,13 @@ let D=null,live=false,role="",me=store.get("me"),pid="",q="",flt="all",open=new 
 document.head.insertAdjacentHTML("beforeend",`<style>
 .pc{background:var(--card);border-radius:16px;border-left:10px solid var(--red);padding:10px;margin:8px 0}.pc.g{border-color:var(--green)}.pc.y{border-color:var(--gold)}
 .funds{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}.funds button{margin:0;min-height:64px}
-.pin{border-width:5px}.pin b{font-size:2.2rem;display:block}
+.pin{border-width:3px;border-color:var(--gold);background:linear-gradient(135deg,#241554,#4c1d95);color:#fff;border-radius:18px}
+.pin b{font-size:2.1rem;display:block;color:var(--gold)}
+.pin-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pin-pct{background:#f7c94826;color:#f7c948;border:1px solid #f7c94888;border-radius:99px;padding:2px 10px;font-weight:800}
+.pin-bar{height:12px;background:#ffffff24;border-radius:99px;overflow:hidden;margin:10px 0}
+.pin-bar i{display:block;height:100%;background:linear-gradient(90deg,#f7c948,#34d399);border-radius:99px;transition:width .35s ease}
+.pin-sub{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.9rem;opacity:.95}
 .tx{border-bottom:1px solid #ddd;padding:6px 0}.in{color:var(--green);font-weight:700}.out{color:var(--red);font-weight:700}
 .on{background:var(--red);color:#fff}
 .bar{height:10px;background:#ffffff44;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;width:40%;background:var(--gold);animation:run 1.2s linear infinite}
@@ -42,6 +48,13 @@ function sum(p){
     D.ledger.filter(l=>l.pid===p.id||(!l.pid&&D.projects[0]?.id===p.id)).forEach(l=>add(l.way,l.type==="out"?-l.amt:+l.amt))}
   return{c,t,all:c+t};
 }
+function goalOf(p){
+  if(p?.goal>0)return +p.goal;
+  if(D?.fundGoal>0)return +D.fundGoal;
+  if(!p||isPool(p))return 0;
+  const stuCount=D.students?.length||0;
+  return stuCount*p.funds.reduce((a,f)=>a+(+f.amt||0),0);
+}
 const students=()=>D.students.slice().sort((a,b)=>a.n-b.n);
 const current=()=>D.projects.find(p=>p.id===pid)||D.projects.find(p=>p.id===D.pinnedId)||D.projects.find(p=>!p.archived)||D.projects[0];
 
@@ -61,7 +74,17 @@ function history(p){
 function pinned(){
   const p=D.projects.find(o=>o.id===D.pinnedId);if(!p)return"";
   const m=sum(p),last=isPool(p)?txs(p).slice(-1)[0]:null;
-  return`<div class="box pin">📌 ${esc(p.name)}<b>${fm(m.all)} บาท</b>💵 เงินสด ${fm(m.c)} · 📲 ในบัญชี ${fm(m.t)}${last?`<br><small>ล่าสุด ${esc(last.date)}: ${esc(last.note)} ${last.type==="in"?"+":"−"}${fm(last.amt)}</small>`:""}<br><button data-a="see" data-s="${esc(p.id)}">ดูรายละเอียด</button></div>`;
+  const g=goalOf(p);
+  const pct=g>0?Math.max(0,Math.min(100,Math.round((m.all/g)*100))):null;
+  const status=pct===null?"ยังไม่ตั้งเป้า":pct>=100?"ครบเป้าแล้ว 🎉":pct>=70?"ใกล้ครบแล้ว 💪":"กำลังเก็บ ⏳";
+  return`<div class="box pin">
+    <div class="pin-top"><span>📌 ${esc(p.name)}</span><span class="pin-pct">${pct!==null?pct+"% · "+status:status}</span></div>
+    <b>${fm(m.all)} บาท</b>
+    <div class="pin-bar"><i style="width:${pct??0}%"></i></div>
+    <div class="pin-sub"><span>💵 เงินสด ${fm(m.c)} · 📲 ในบัญชี ${fm(m.t)}</span><span>${g>0?"เป้า "+fm(g)+" บาท":""}</span></div>
+    ${last?`<small style="display:block;margin-top:6px">ล่าสุด ${esc(last.date)}: ${esc(last.note)} ${last.type==="in"?"+":"−"}${fm(last.amt)}</small>`:""}
+    <div style="margin-top:8px"><button data-a="see" data-s="${esc(p.id)}">ดูรายละเอียด</button>${role==="m"?`<button data-a="setgoal" data-p="${esc(p.id)}">🎯 ตั้งเป้า</button>`:""}</div>
+  </div>`;
 }
 function people(p){
   return students().filter(s=>(!q||(/^\d+$/.test(q)?s.n===+q:s.name.includes(q)))&&(flt==="all"||state(p,s)===flt)).map(s=>card(p,s)).join("")||"ไม่พบรายชื่อ";
@@ -78,7 +101,8 @@ function render(){
   if(!D)return;
   const s=D.students.find(o=>o.id===me),p=current();
   let h=(live?"":'<div class="box" id="net">🔄 กำลังอัปเดตข้อมูล…</div>')+`<div class="box">${role==="m"?"👑 ผู้จัดการ":role?"🧝 ผู้ดูแล":"🙂 ผู้ชม"}
-  ${s?'<button data-a="switch">เปลี่ยนคน</button>':""}<button data-a="${role?"logout":"admin"}">${role?"ออกจากระบบ":"🔑 ผู้ดูแล"}</button></div>`+pinned();
+  ${s?'<button data-a="switch">เปลี่ยนคน</button>':""}<button data-a="${role?"logout":"admin"}">${role?"ออกจากระบบ":"🔑 ผู้ดูแล"}</button>
+  ${role==="m"?`<button data-a="nydesc">✏️ แก้คำอธิบาย</button>`:""}</div>`+pinned();
   if(!s&&!role){$("#app").innerHTML=h+'<div class="box"><h2>🎅 คุณคือใคร?</h2><input class="wide" id="name" placeholder="พิมพ์ชื่อหรือเลขที่"><div id="found"></div></div>';return}
   if(s){
     const mine=D.projects.filter(o=>!isPool(o)&&!o.archived),total=mine.reduce((a,o)=>a+due(o,s),0);
@@ -90,6 +114,7 @@ function render(){
   <select class="wide" id="proj">${D.projects.map(o=>`<option value="${esc(o.id)}" ${o===p?"selected":""}>${o.archived?"📦 ":isPool(o)?"🏦 ":"📁 "}${esc(o.name)}</option>`).join("")}</select>${view(p)}</details>`;
   if(role==="m")h+=`<div class="box"><b>⚙️ จัดการ</b><br><button data-a="newp">โปรเจกต์เก็บเงิน</button><button data-a="newpool">สมุดฝาก-ถอน</button><button data-a="newf">เพิ่มกอง</button><button data-a="editf">แก้ยอดกอง</button><button data-a="arch">เก็บ/นำออกจากคลัง</button><button data-a="addstu">เพิ่มชื่อ</button><button data-a="backup">สำรองข้อมูล</button></div>`;
   $("#app").innerHTML=h;
+  window.dispatchEvent(new CustomEvent("ny:rendered"));
 }
 function save(){
   if(!live)return alert("ยังอัปเดตข้อมูลไม่เสร็จ รอสักครู่");
@@ -145,6 +170,8 @@ document.addEventListener("click",e=>{
   if(a==="pin_in"||a==="pin_out")return form(a==="pin_in"?"ฝากเงินเข้า":"ถอนเงินออก",[[a==="pin_in"?"เงินมาจากไหน":"เอาไปทำอะไร","text"],["จำนวนบาท","number"],WAY],(note,amt,way)=>{if(!(+amt>0))return;(D.pools??=[]).push({id:uid(),pid:p.id,type:a==="pin_in"?"in":"out",note,amt:+amt,way,date:new Date().toLocaleDateString("th-TH")});save()});
   if(a==="deltx"){if(confirm("ลบรายการนี้?")){D.pools=D.pools.filter(x=>x.id!==si);save()}return}
   if(role!=="m")return;
+  if(a==="nydesc")return form("แก้คำอธิบายปีใหม่",[["คำอธิบายใต้หัวข้อ","text",D.nySub||"Wishing you joy, luck and success! ✨"]],v=>{D.nySub=v;save()});
+  if(a==="setgoal")return form("ตั้งเป้ายอดรวมโปรเจกต์ (บาท)",[["เป้ายอดรวม","number",p.goal||goalOf(p)||0]],v=>{p.goal=Math.max(0,+v||0);save()});
   if(a==="pin"){D.pinnedId=D.pinnedId===p.id?"":p.id;save()}
   else if(a==="newp"||a==="newpool")form("ชื่อโปรเจกต์",[["ชื่อ","text"]],n=>{pid=uid();D.projects.push({id:pid,name:n,funds:[],pay:{},...(a==="newpool"&&{kind:"pool"})});save()});
   else if(a==="newf"){if(!isPool(p))form("เพิ่มกองใน "+p.name,[["ชื่อกอง","text"],["คนละกี่บาท","number"]],(name,amt)=>{p.funds.push({id:uid(),name,amt:+amt});save()})}
