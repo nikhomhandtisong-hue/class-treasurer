@@ -97,7 +97,7 @@ document.querySelectorAll(".snow").forEach((x,i)=>x.textContent=["🎆","✨","�
     if(all.length)app.insertAdjacentHTML("afterbegin",`<div class="box hero">${text("top")?`📣 ${esc(text("top"))}<br>`:""}${all.map(({n,s})=>n?`⏰ อีก ${n} วัน วันเกิด ${esc(s.name)}`:`🎂 ${fill(s.id===me?"mine":"other",s)}`).join("<br>")}<br><button data-bd="open">🎁 เปิดกล่องของขวัญ</button></div>`);
     if(role)app.insertAdjacentHTML("beforeend",`<div class="box"><button data-bd="set">🎂 ตั้ง/แก้วันเกิด</button><button data-bd="all">📅 วันเกิดทั้งห้อง</button>${role==="m"?'<button data-bd="edit">✏️ แต่งข้อความวันเกิด</button>':""}</div>`);
     const key=me+"|"+all.map(x=>x.n+x.s.id).join();
-    if(Object.keys(near).length===4&&all.length&&shown!==key){shown=key;open()}
+    if(Object.keys(near).length===4&&all.length&&shown!==key){shown=key}
   };
   document.addEventListener("click",e=>{
     const a=e.target.dataset.bd,del=e.target.dataset.wd;
