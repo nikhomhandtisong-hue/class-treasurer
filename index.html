@@ -78,7 +78,7 @@ function render(){
   D.projects.forEach(o=>o.funds.forEach(f=>{let n=0;Object.values(o.pay).forEach(m=>{const x=m[f.id];c+=x?.c||0;t+=x?.t||0;n+=val(x)});sums.push(o.name+" / "+f.name+": "+baht(n))}));
   D.ledger.forEach(l=>{const v=l.type==="in"?l.amt:-l.amt;l.way==="t"?t+=v:c+=v});
   const count=k=>p?D.students.filter(s=>k==="all"||stat(p,s).c===k).length:0;
-  $("#app").innerHTML=`<header><h1>🐷 เหรัญญิกห้องเรียน ✨</h1><button data-a="${A?"lock":"unlock"}">${A?"🔓 ออก":"🔒 เหรัญญิก"}</button></header>
+  $("#app").innerHTML=`<header><h1>🐷 เงินห้องเรียน ✨</h1><button data-a="${A?"lock":"unlock"}">${A?"🔓 ออก":"🔒 เหรัญญิก"}</button></header>
   <details class="box" id="qrbox" ${qrOpen?"open":""}><summary>📸 QR พร้อมเพย์ (กดเปิด/ปิด)</summary>${p?.qr?`<img src="${esc(p.qr)}" alt="QR"><a class="btn" href="${esc(p.qr)}" download="qr.png">💾 บันทึกรูป</a>`:"<p>ยังไม่มีรูป</p>"}${A&&p?'<p><input type="file" id="qr" accept="image/*"></p>':""}</details>
   <div class="hero">👑 เงินคงเหลือทั้งห้อง<b>${baht(c+t)}</b>💵 สด ${baht(c)} · 📲 โอน ${baht(t)}</div>
   <div class="row"><select id="proj">${D.projects.map(o=>`<option value="${esc(o.id)}" ${o===p?"selected":""}>${o.archived?"📦 ":"📁 "}${esc(o.name)}</option>`).join("")}</select>
