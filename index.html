@@ -173,4 +173,31 @@ document.addEventListener("change",async e=>{
 render();
 </script>
 </body>
+  <style>
+header{background:linear-gradient(120deg,#7c5cff,#ff6fae);color:#fff;border-radius:22px;padding:14px}header button{color:var(--ink)}
+section{border-radius:22px}
+.st{display:block;border-radius:18px;margin:10px 0;padding:12px}
+.funds{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.funds span{background:var(--card);border-radius:12px;padding:5px 10px;font-size:.85rem}
+.chips{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.chips .on{background:#7c5cff;color:#fff}
+</style>
+<script>
+let flt="all";
+const MOOD={g:"🥳 จ่ายแล้ว",y:"🐣 ยังไม่ครบ",r:"🥺 ยังไม่จ่าย"};
+list=function(){
+  const p=project(),k=q.trim();if(!p)return"ยังไม่มีโปรเจกต์";
+  return D.students.slice().sort((a,b)=>a.n-b.n).filter(s=>(!k||(/^\d+$/.test(k)?s.n===+k:s.name.includes(k)))&&(flt==="all"||stat(p,s).c===flt)).map(s=>{
+    const t=stat(p,s);
+    const box=p.funds.map(f=>{const x=p.pay[s.id]?.[f.id]||{},v=(x.c||0)+(x.t||0);return`<span>${esc(f.name)} ${v>=f.amt?"✅":v?"⏳":"❌"} ${v}/${f.amt} ${x.c?"💵":""}${x.t?"📲":""}</span>`}).join("");
+    return`<button class="st ${t.c}" data-a="student" data-id="${s.id}"><b>${s.n}. ${esc(s.name)}</b><div class="funds">${box}</div>${MOOD[t.c]} ${t.due?"• ขาด "+baht(t.due)+" 💸":"💖"}</button>`}).join("")||"🔍 ไม่มีรายชื่อในหมวดนี้";
+};
+const oldRender=render;
+render=function(){
+  oldRender();
+  const el=$("#list");if(!el||!project())return;
+  el.insertAdjacentHTML("beforebegin",`<div class="chips">${[["all","🌈 ทั้งหมด"],["g","🥳 แล้ว"],["y","🐣 ไม่ครบ"],["r","🥺 ยัง"]].map(([k,l])=>`<button data-flt="${k}" class="${flt===k?"on":""}">${l} ${D.students.filter(s=>k==="all"||stat(project(),s).c===k).length}</button>`).join("")}</div>`);
+  $("h1").textContent="🐷 เหรัญญิกห้องเรียน ✨";
+};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-flt]");if(b){flt=b.dataset.flt;render()}});
+render();
+</script>
 </html>
