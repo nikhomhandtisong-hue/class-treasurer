@@ -1,8 +1,8 @@
 firebase.initializeApp({
-  apiKey:"AIzaSyCTez_LUKb6QXbx9Rxj1Zh33vt_jRWqoqk",
-  authDomain:"class-treasurer.firebaseapp.com",
-  projectId:"class-treasurer",
-  appId:"1:1095080725532:web:bc946487fce312789623d9"
+  apiKey: "AIzaSyCTez_LUKb6QXbx9Rxj1Zh33vt_jRWqoqk",
+  authDomain: "class-treasurer.firebaseapp.com",
+  projectId: "class-treasurer",
+  appId: "1:1095080725532:web:bc946487fce312789623d9"
 });
 
 const auth = firebase.auth();
@@ -299,7 +299,7 @@ document.addEventListener("click", async e => {
   if (a === "shot") return report(p);
   if (a === "clearAvatar" && me) {
     store.set("av_" + me, "");
-    delete cloudProfiles[me]?.avatar;
+    if (cloudProfiles[me]) delete cloudProfiles[me].avatar;
     try {
       await db.collection("profiles").doc(me).set({ avatar: "", updatedAt: Date.now() }, { merge: true });
     } catch {}
@@ -334,4 +334,4 @@ document.addEventListener("click", async e => {
     form("ตั้งเป้ายอดของ " + p.name, [["เป้ายอด (บาท, 0 = ไม่แสดง)", "number", p.goal || 0]], g => { p.goal = Math.max(0, +g || 0); save(); });
   }
   else if (a === "newp" || a === "newpool") form("ชื่อโปรเจกต์", [["ชื่อ", "text"]], n => { pid = uid(); D.projects.push({ id: pid, name: n, funds: [], pay: {}, ...(a === "newpool" && { kind: "pool" }) }); save(); });
-  else if (a === "newf") { if (!i
+  else 
