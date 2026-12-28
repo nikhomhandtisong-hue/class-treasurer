@@ -9,61 +9,14 @@
 :root{--bg:#120f33;--red:#6d35d4;--gold:#f7c948;--card:#fffdf5}
 body{background:linear-gradient(#0b0a26,#3b1d6e 60%,#7a2a73) fixed}
 header h1{font-size:2rem;color:#f7c948;text-shadow:0 0 14px #f7c94888}
-
-/* === กล่องปักหมุด === */
-.box.pin{
-  position:relative;overflow:hidden;
-  background:linear-gradient(155deg,#1b113d 0%,#33196b 52%,#5b1d68 100%) !important;
-  color:#fff !important;border:2px solid #f7c948 !important;border-radius:22px !important;
-  padding:18px !important;box-shadow:0 14px 34px #00000099,0 0 0 1px #f7c94844 inset,0 0 24px #f7c94833 !important;
-}
-.box.pin::before{
-  content:"";position:absolute;inset:-40% -20% auto auto;width:220px;height:220px;
-  background:radial-gradient(circle,#f7c94838 0%,transparent 70%);pointer-events:none;
-}
-.box.pin b{color:#ffe07d !important;font-size:2.15rem !important;letter-spacing:-.5px;text-shadow:0 2px 14px #f7c94855}
-.pin-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.pin-pct{background:linear-gradient(90deg,#f7c948,#ffdf85);color:#1d1238;border-radius:999px;padding:3px 11px;font-size:.82rem;font-weight:800;box-shadow:0 4px 12px #f7c94844}
-.pin-bar{position:relative;height:14px;background:#ffffff1c;border:1px solid #ffffff2e;border-radius:999px;overflow:hidden;margin:12px 0 8px}
-.pin-bar i{display:block;height:100%;background:linear-gradient(90deg,#f7c948 0%,#a3e635 55%,#34d399 100%);border-radius:999px;box-shadow:0 0 14px #34d39988;transition:width .4s ease}
-.pin-sub{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:.88rem;color:#f3e8ff}
-.pin-rem{color:#fde68a;font-weight:700}
-.box.pin button{background:#ffffff1c;color:#fff;border:1px solid #f7c94888;border-radius:12px;padding:7px 13px;font-weight:700;backdrop-filter:blur(6px)}
-.box.pin button:active{transform:scale(.97)}
-
-/* === การ์ดประกาศแบบใหม่ === */
-.ny-banner-card{
-  position:relative;overflow:hidden;border-radius:20px;padding:18px;margin:10px 0;
-  color:#fff;border:1.5px solid #f7c948aa;box-shadow:0 14px 32px #00000088;text-align:center;
-}
-.ny-banner-card .ny-tag{
-  display:inline-block;font-size:.78rem;padding:2px 10px;border-radius:999px;
-  background:#00000044;border:1px solid #ffffff33;margin-bottom:8px;
-}
-.ny-banner-card .ny-title{font-size:1.25rem;font-weight:800;color:#ffe07d}
-.ny-banner-card .ny-to{margin:6px 0;font-size:.98rem;opacity:.96}
-.ny-banner-card .ny-msg{font-size:1.05rem;line-height:1.45;margin:8px 0}
-.ny-banner-card .ny-from{font-size:.86rem;opacity:.9;margin-top:8px}
-.ny-banner-card .ny-meta{font-size:.76rem;opacity:.75;margin-top:6px}
-.theme-newyear{background:linear-gradient(135deg,#0b0a26,#6d35d4,#f59e0b)}
-.theme-birthday{background:linear-gradient(135deg,#6d35d4,#ec4899)}
-.theme-christmas{background:linear-gradient(135deg,#064e3b,#b91c1c)}
-.theme-valentine{background:linear-gradient(135deg,#831843,#fb7185)}
-.theme-cheer{background:linear-gradient(135deg,#0f766e,#2563eb)}
-.theme-custom{background:linear-gradient(135deg,#1e1b4b,#7e22ce)}
-
-/* === แจ้งปัญหา & ปุ่มลอย === */
-div#rp{display:none}
-#fab{position:fixed;right:12px;bottom:14px;z-index:45;background:#e5383b;color:#fff;border:2px solid #fff;border-radius:99px;box-shadow:0 4px 14px #0008}
 </style>
 </head><body>
-<header><h1>🎆 Happy New Year 2027 🥂</h1><span id="ny-sub">Wishing you joy, luck and success! ✨</span></header>
+<header><h1>🎆 Happy New Year 2027 🥂</h1>Wishing you joy, luck and success! ✨</header>
 <main id="app">⏳ Loading…</main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="app.js"></script>
-
 <script>
 document.querySelectorAll(".snow").forEach((x,i)=>x.textContent=["🎆","✨","🎉","⭐"][i%4]);
 (()=>{
@@ -153,6 +106,154 @@ document.querySelectorAll(".snow").forEach((x,i)=>x.textContent=["🎆","✨","�
     if(a==="gift"){document.getElementById("gift").remove();document.getElementById("inside").style.display="block";confetti()}
     if(a==="send"){
       const f=e.target.closest("[data-form]"),[from,msg]=[...f.querySelectorAll("input")];
+      if(!from.value.trim()||!msg.value.trim())return alert("ใส่ชื่อและคำอวยพรก่อนนะ");
+      wishes.add({day:day(),to:f.dataset.form,from:from.value.trim(),text:msg.value.trim(),at:Date.now()}).then(()=>msg.value="").catch(()=>alert("ส่งไม่สำเร็จ เช็ก Rules"));
+    }
+    if(a==="edit"&&role==="m")form("แต่งข้อความ (ใช้ {name} แทนชื่อ)",[["ประกาศบนสุด (ใส่ - ถ้าไม่ใช้)","text",text("top")||"-"],["ข้อความที่คนอื่นเห็น","text",text("other")],["ข้อความของเจ้าของวันเกิด","text",text("mine")]],(top,other,mine)=>{D.bdText={top:top==="-"?"":top,other,mine};save()});
+    if(a==="set"&&role)form("ตั้งวันเกิด",[["ชื่อ",D.students.map(s=>[s.id,s.n+". "+s.name])],["วัน",days],["เดือน",months]],(id,d,m)=>{
+      if(!valid(m,d))return alert("วันที่ไม่ถูกต้อง");
+      bdays.doc(id).set({m:+m,d:+d}).then(()=>alert("บันทึกแล้ว")).catch(()=>alert("บันทึกไม่สำเร็จ เช็ก Rules"));
+    });
+    if(a==="all"&&role)bdays.get().then(q=>{
+      const got=Object.fromEntries(q.docs.map(x=>[x.id,x.data()]));
+      alert(D.students.slice().sort((x,y)=>x.n-y.n).map(s=>s.n+". "+s.name+" : "+(got[s.id]?got[s.id].d+" "+MONTHS[got[s.id].m-1]:"ยังไม่กรอก")).join("\n"));
+    }).catch(()=>alert("ดูไม่ได้ เช็ก Rules"));
+    if(del&&role&&confirm("ลบคำอวยพรนี้?"))wishes.doc(del).delete();
+  });
+  if(D)render();
+})();
+(()=>{
+  const ua=navigator.userAgent;
+  if(!/FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok|musical_ly|; wv\)/i.test(ua))return;
+  const url=location.host+location.pathname,android=/Android/i.test(ua);
+  const link=android?"intent://"+url+"#Intent;scheme=https;package=com.android.chrome;end":"googlechromes://"+url;
+  const box=document.createElement("div");
+  box.style.cssText="position:fixed;inset:0;z-index:999;background:#120f33;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center";
+  box.innerHTML=`<h2>🎆 เปิดใน Chrome ก่อนนะ</h2>
+  <a href="${link}" style="background:#f7c948;color:#222;padding:16px 28px;border-radius:16px;font-size:1.3rem;font-weight:700;text-decoration:none">👉 เปิดใน Chrome</a>
+  <p>ถ้ากดแล้วไม่ไป ให้กด ⋯ หรือ ⋮ มุมขวาบน<br>แล้วเลือก "เปิดในเบราว์เซอร์ภายนอก"</p>
+  <small style="text-decoration:underline">เปิดไม่ได้ ขอดูในนี้ก่อน</small>`;
+  box.querySelector("small").onclick=()=>box.remove();
+  document.body.appendChild(box);
+  if(android)location.href=link;
+})();
+</script>
+  <script>
+(()=>{
+  const bdays=firebase.firestore().collection("birthdays");
+  const M="มกราคม กุมภาพันธ์ มีนาคม เมษายน พฤษภาคม มิถุนายน กรกฎาคม สิงหาคม กันยายน ตุลาคม พฤศจิกายน ธันวาคม".split(" ");
+  function editMine(){
+    form("🎂 แก้วันเกิดของฉัน",[["วัน",Array.from({length:31},(_,i)=>[i+1,i+1])],["เดือน",M.map((t,i)=>[i+1,t])]],(d,m)=>{
+      if(+d>new Date(2024,+m,0).getDate())return alert("วันที่ไม่ถูกต้อง");
+      bdays.doc(me).set({m:+m,d:+d}).then(()=>alert("แก้วันเกิดแล้ว 🎉")).catch(()=>alert("บันทึกไม่สำเร็จ เช็ก Rules"));
+    });
+  }
+  async function showAll(){
+    let q;try{q=await bdays.get()}catch{return alert("ดูไม่ได้ เช็ก Rules")}
+    const got={};q.docs.forEach(x=>got[x.id]=x.data());
+    const row=(s,day)=>`<div style="display:flex;gap:10px;align-items:center;background:#f3edff;border-radius:12px;padding:8px;margin:6px 0;text-align:left">
+      <b style="background:#6d35d4;color:#fff;border-radius:10px;min-width:44px;text-align:center;padding:4px">${day}</b><span>${s.n}. ${esc(s.name)}</span></div>`;
+    const groups=M.map((name,i)=>{
+      const list=D.students.filter(s=>got[s.id]?.m===i+1).sort((a,b)=>got[a.id].d-got[b.id].d);
+      return list.length?`<h3>🎈 ${name}</h3>${list.map(s=>row(s,got[s.id].d)).join("")}`:"";
+    }).join("");
+    const none=D.students.filter(s=>!got[s.id]).sort((a,b)=>a.n-b.n);
+    const box=document.createElement("div");
+    box.style.cssText="position:fixed;inset:0;z-index:55;background:#000c;overflow:auto;padding:14px";
+    box.innerHTML=`<div class="box" style="max-width:480px;margin:auto;text-align:center">
+      <div style="text-align:right"><button>✖</button></div><h2>🎂 วันเกิดเพื่อนในห้อง</h2>
+      <p>กรอกแล้ว ${D.students.length-none.length}/${D.students.length} คน</p>${groups}
+      <details><summary>⏳ ยังไม่กรอก ${none.length} คน</summary>${none.map(s=>row(s,"–")).join("")}</details></div>`;
+    box.querySelector("button").onclick=()=>box.remove();
+    document.body.appendChild(box);
+  }
+  document.addEventListener("click",e=>{
+    const a=e.target.dataset.bd;
+    if(a==="all"&&role){e.stopPropagation();showAll()}
+    if(a==="mine")editMine();
+  },true);
+  const old=render;
+  render=function(){
+    old();
+    if(D&&me&&!role)document.getElementById("app").insertAdjacentHTML("beforeend",'<div class="box"><button data-bd="mine">✏️ แก้วันเกิดของฉัน</button></div>');
+  };
+  if(D)render();
+})();
+  </script>
+  <script>
+(()=>{
+  const reports=firebase.firestore().collection("reports");
+  let list=[],stop=null;
+  function paint(){
+    document.getElementById("rp")?.remove();
+    const app=document.getElementById("app");
+    if(!D)return;
+    if(!role){app.insertAdjacentHTML("beforeend",'<div class="box" id="rp"><button data-rp="new">🚨 แจ้งปัญหา</button></div>');return}
+    if(list.length)app.insertAdjacentHTML("afterbegin",`<details class="box" id="rp" open style="border-color:#e33"><summary>🔴 มีคนแจ้งปัญหา ${list.length} เรื่อง</summary>${list.map(r=>`<div class="tx"><b>${esc(r.from)}</b>: ${esc(r.text)} <button data-rp="del" data-id="${esc(r.id)}">✅ แก้แล้ว</button></div>`).join("")}</details>`);
+  }
+  function watch(){
+    if(role&&!stop)stop=reports.onSnapshot(s=>{
+      list=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>b.at-a.at);
+      if(list.length)navigator.vibrate?.(200);
+      paint();
+    },()=>{});
+    if(!role&&stop){stop();stop=null;list=[]}
+  }
+  const old=render;
+  render=function(){old();watch();paint()};
+  document.addEventListener("click",e=>{
+    const a=e.target.dataset.rp;
+    if(a==="new")form("🚨 แจ้งปัญหา",[["ชื่อของคุณ","text",D.students.find(s=>s.id===me)?.name||""],["ปัญหาที่เจอ","text"]],(from,text)=>{
+      from=from.slice(0,40);text=text.slice(0,200);
+      reports.add({from,text,at:Date.now()}).then(()=>{
+        if(confirm("ส่งแล้ว ✅ จะส่งเข้า LINE บอกเหรัญญิกด้วยไหม"))
+          location.href="https://line.me/R/msg/text/?"+encodeURIComponent("🚨 แจ้งปัญหาเงินห้อง\n"+from+": "+text);
+      }).catch(()=>alert("ส่งไม่สำเร็จ เช็ก Rules"));
+    });
+    if(a==="del"&&role&&confirm("ปิดเรื่องนี้?"))reports.doc(e.target.dataset.id).delete();
+  });
+  if(D)render();
+})();
+  </script>
+  <style>
+div#rp{display:none}
+#fab{position:fixed;right:12px;bottom:14px;z-index:45;background:#e5383b;color:#fff;border:2px solid #fff;border-radius:99px;box-shadow:0 4px 14px #0008}
+</style>
+<script>
+(()=>{
+  const fab=document.createElement("button");
+  fab.id="fab";fab.textContent="🚨 แจ้ง";
+  document.body.appendChild(fab);
+  const old=render;
+  render=function(){old();fab.style.display=role?"none":""};
+  fab.onclick=()=>{
+    const box=document.createElement("div");
+    box.style.cssText="position:fixed;inset:0;z-index:58;background:#000b;overflow:auto;padding:16px";
+    box.innerHTML=`<div class="box" style="max-width:420px;margin:10vh auto"><h3>🚨 แจ้งเหรัญญิก</h3>
+    <input class="wide" maxlength="40" placeholder="ชื่อของคุณ">
+    <div>${["ฉันจ่ายแล้วนะ","ยอดของฉันผิด","โอนแล้วยังไม่ขึ้น","วันเกิดผิด"].map(t=>`<button data-q>${t}</button>`).join("")}</div>
+    <textarea class="wide" rows="3" maxlength="200" placeholder="พิมพ์บอกเพิ่มเติม"></textarea>
+    <button class="main" data-send>ส่ง</button><button data-x>ยกเลิก</button></div>`;
+    const name=box.querySelector("input"),msg=box.querySelector("textarea");
+    name.value=D?.students.find(s=>s.id===me)?.name||"";
+    box.onclick=e=>{
+      const b=e.target;
+      if(b.hasAttribute("data-q"))msg.value=b.textContent;
+      if(b.hasAttribute("data-x"))box.remove();
+      if(!b.hasAttribute("data-send"))return;
+      const from=name.value.trim(),text=msg.value.trim();
+      if(!from||!text)return alert("ใส่ชื่อและเรื่องที่แจ้งก่อนนะ");
+      b.disabled=true;
+      firebase.firestore().collection("reports").add({from,text,at:Date.now()})
+        .then(()=>{box.remove();alert("ส่งให้เหรัญญิกแล้ว ✅")})
+        .catch(()=>{b.disabled=false;alert("ส่งไม่สำเร็จ เช็ก Rules")});
+    };
+    document.body.appendChild(box);
+  };
+  if(D)render();
+})();
+</script>
+</body></html>sest("[data-form]"),[from,msg]=[...f.querySelectorAll("input")];
       if(!from.value.trim()||!msg.value.trim())return alert("ใส่ชื่อและคำอวยพรก่อนนะ");
       wishes.add({day:day(),to:f.dataset.form,from:from.value.trim(),text:msg.value.trim(),at:Date.now()}).then(()=>msg.value="").catch(()=>alert("ส่งไม่สำเร็จ เช็ก Rules"));
     }
