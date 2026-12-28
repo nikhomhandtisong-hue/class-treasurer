@@ -253,6 +253,110 @@ div#rp{display:none}
   if(D)render();
 })();
 </script>
+</body></html>t q;try{q=await bdays.get()}catch{return alert("ดูไม่ได้ เช็ก Rules")}
+    const got={};q.docs.forEach(x=>got[x.id]=x.data());
+    const row=(s,day)=>`<div style="display:flex;gap:10px;align-items:center;background:#f3edff;border-radius:12px;padding:8px;margin:6px 0;text-align:left">
+      <b style="background:#6d35d4;color:#fff;border-radius:10px;min-width:44px;text-align:center;padding:4px">${day}</b><span>${s.n}. ${esc(s.name)}</span></div>`;
+    const groups=M.map((name,i)=>{
+      const list=D.students.filter(s=>got[s.id]?.m===i+1).sort((a,b)=>got[a.id].d-got[b.id].d);
+      return list.length?`<h3>🎈 ${name}</h3>${list.map(s=>row(s,got[s.id].d)).join("")}`:"";
+    }).join("");
+    const none=D.students.filter(s=>!got[s.id]).sort((a,b)=>a.n-b.n);
+    const box=document.createElement("div");
+    box.style.cssText="position:fixed;inset:0;z-index:55;background:#000c;overflow:auto;padding:14px";
+    box.innerHTML=`<div class="box" style="max-width:480px;margin:auto;text-align:center">
+      <div style="text-align:right"><button>✖</button></div><h2>🎂 วันเกิดเพื่อนในห้อง</h2>
+      <p>กรอกแล้ว ${D.students.length-none.length}/${D.students.length} คน</p>${groups}
+      <details><summary>⏳ ยังไม่กรอก ${none.length} คน</summary>${none.map(s=>row(s,"–")).join("")}</details></div>`;
+    box.querySelector("button").onclick=()=>box.remove();
+    document.body.appendChild(box);
+  }
+  document.addEventListener("click",e=>{
+    const a=e.target.dataset.bd;
+    if(a==="all"&&role){e.stopPropagation();showAll()}
+    if(a==="mine")editMine();
+  },true);
+  const old=render;
+  render=function(){
+    old();
+    if(D&&me&&!role)document.getElementById("app").insertAdjacentHTML("beforeend",'<div class="box"><button data-bd="mine">✏️ แก้วันเกิดของฉัน</button></div>');
+  };
+  if(D)render();
+})();
+  </script>
+  <script>
+(()=>{
+  const reports=firebase.firestore().collection("reports");
+  let list=[],stop=null;
+  function paint(){
+    document.getElementById("rp")?.remove();
+    const app=document.getElementById("app");
+    if(!D)return;
+    if(!role){app.insertAdjacentHTML("beforeend",'<div class="box" id="rp"><button data-rp="new">🚨 แจ้งปัญหา</button></div>');return}
+    if(list.length)app.insertAdjacentHTML("afterbegin",`<details class="box" id="rp" open style="border-color:#e33"><summary>🔴 มีคนแจ้งปัญหา ${list.length} เรื่อง</summary>${list.map(r=>`<div class="tx"><b>${esc(r.from)}</b>: ${esc(r.text)} <button data-rp="del" data-id="${esc(r.id)}">✅ แก้แล้ว</button></div>`).join("")}</details>`);
+  }
+  function watch(){
+    if(role&&!stop)stop=reports.onSnapshot(s=>{
+      list=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>b.at-a.at);
+      if(list.length)navigator.vibrate?.(200);
+      paint();
+    },()=>{});
+    if(!role&&stop){stop();stop=null;list=[]}
+  }
+  const old=render;
+  render=function(){old();watch();paint()};
+  document.addEventListener("click",e=>{
+    const a=e.target.dataset.rp;
+    if(a==="new")form("🚨 แจ้งปัญหา",[["ชื่อของคุณ","text",D.students.find(s=>s.id===me)?.name||""],["ปัญหาที่เจอ","text"]],(from,text)=>{
+      from=from.slice(0,40);text=text.slice(0,200);
+      reports.add({from,text,at:Date.now()}).then(()=>{
+        if(confirm("ส่งแล้ว ✅ จะส่งเข้า LINE บอกเหรัญญิกด้วยไหม"))
+          location.href="https://line.me/R/msg/text/?"+encodeURIComponent("🚨 แจ้งปัญหาเงินห้อง\n"+from+": "+text);
+      }).catch(()=>alert("ส่งไม่สำเร็จ เช็ก Rules"));
+    });
+    if(a==="del"&&role&&confirm("ปิดเรื่องนี้?"))reports.doc(e.target.dataset.id).delete();
+  });
+  if(D)render();
+})();
+  </script>
+  <style>
+div#rp{display:none}
+#fab{position:fixed;right:12px;bottom:14px;z-index:45;background:#e5383b;color:#fff;border:2px solid #fff;border-radius:99px;box-shadow:0 4px 14px #0008}
+</style>
+<script>
+(()=>{
+  const fab=document.createElement("button");
+  fab.id="fab";fab.textContent="🚨 แจ้ง";
+  document.body.appendChild(fab);
+  const old=render;
+  render=function(){old();fab.style.display=role?"none":""};
+  fab.onclick=()=>{
+    const box=document.createElement("div");
+    box.style.cssText="position:fixed;inset:0;z-index:58;background:#000b;overflow:auto;padding:16px";
+    box.innerHTML=`<div class="box" style="max-width:420px;margin:10vh auto"><h3>🚨 แจ้งเหรัญญิก</h3>
+    <input class="wide" maxlength="40" placeholder="ชื่อของคุณ">
+    <div>${["ฉันจ่ายแล้วนะ","ยอดของฉันผิด","โอนแล้วยังไม่ขึ้น","วันเกิดผิด"].map(t=>`<button data-q>${t}</button>`).join("")}</div>
+    <textarea class="wide" rows="3" maxlength="200" placeholder="พิมพ์บอกเพิ่มเติม"></textarea>
+    <button class="main" data-send>ส่ง</button><button data-x>ยกเลิก</button></div>`;
+    const name=box.querySelector("input"),msg=box.querySelector("textarea");
+    name.value=D?.students.find(s=>s.id===me)?.name||"";
+    box.onclick=e=>{
+      const b=e.target;
+      if(b.hasAttribute("data-q"))msg.value=b.textContent;
+      if(b.hasAttribute("data-x"))box.remove();
+      if(!b.hasAttribute("data-send"))return;
+      const from=name.value.trim(),text=msg.value.trim();
+      if(!from||!text)return alert("ใส่ชื่อและเรื่องที่แจ้งก่อนนะ");
+      b.disabled=true;
+      firebase.firestore().collection("reports").add({from,text,at:Date.now()})
+        .then(()=>{box.remove();alert("ส่งให้เหรัญญิกแล้ว ✅")})
+        .catch(()=>{b.disabled=false;alert("ส่งไม่สำเร็จ เช็ก Rules")});
+    };
+    document.body.appendChild(box);
+  };
+  if(D)render();
+})();
+</script>
 </body></html>sest("[data-form]"),[from,msg]=[...f.querySelectorAll("input")];
       if(!from.value.trim()||!msg.value.trim())return alert("ใส่ชื่อและคำอวยพรก่อนนะ");
       wishes.add({day:day(),to:f.dataset.form,from:from.value.trim(),text:msg.value.trim(),at:Date.now()}).then(()=>msg.value="").catch(()=>alert("ส่งไม่สำเร็จ เช็ก Rules"));
