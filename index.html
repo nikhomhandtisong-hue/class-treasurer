@@ -9,6 +9,52 @@
 :root{--bg:#120f33;--red:#6d35d4;--gold:#f7c948;--card:#fffdf5}
 body{background:linear-gradient(#0b0a26,#3b1d6e 60%,#7a2a73) fixed}
 header h1{font-size:2rem;color:#f7c948;text-shadow:0 0 14px #f7c94888}
+
+/* === กล่องปักหมุด === */
+.box.pin{
+  position:relative;overflow:hidden;
+  background:linear-gradient(155deg,#1b113d 0%,#33196b 52%,#5b1d68 100%) !important;
+  color:#fff !important;border:2px solid #f7c948 !important;border-radius:22px !important;
+  padding:18px !important;box-shadow:0 14px 34px #00000099,0 0 0 1px #f7c94844 inset,0 0 24px #f7c94833 !important;
+}
+.box.pin::before{
+  content:"";position:absolute;inset:-40% -20% auto auto;width:220px;height:220px;
+  background:radial-gradient(circle,#f7c94838 0%,transparent 70%);pointer-events:none;
+}
+.box.pin b{color:#ffe07d !important;font-size:2.15rem !important;letter-spacing:-.5px;text-shadow:0 2px 14px #f7c94855}
+.pin-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pin-pct{background:linear-gradient(90deg,#f7c948,#ffdf85);color:#1d1238;border-radius:999px;padding:3px 11px;font-size:.82rem;font-weight:800;box-shadow:0 4px 12px #f7c94844}
+.pin-bar{position:relative;height:14px;background:#ffffff1c;border:1px solid #ffffff2e;border-radius:999px;overflow:hidden;margin:12px 0 8px}
+.pin-bar i{display:block;height:100%;background:linear-gradient(90deg,#f7c948 0%,#a3e635 55%,#34d399 100%);border-radius:999px;box-shadow:0 0 14px #34d39988;transition:width .4s ease}
+.pin-sub{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:.88rem;color:#f3e8ff}
+.pin-rem{color:#fde68a;font-weight:700}
+.box.pin button{background:#ffffff1c;color:#fff;border:1px solid #f7c94888;border-radius:12px;padding:7px 13px;font-weight:700;backdrop-filter:blur(6px)}
+.box.pin button:active{transform:scale(.97)}
+
+/* === การ์ดประกาศแบบใหม่ === */
+.ny-banner-card{
+  position:relative;overflow:hidden;border-radius:20px;padding:18px;margin:10px 0;
+  color:#fff;border:1.5px solid #f7c948aa;box-shadow:0 14px 32px #00000088;text-align:center;
+}
+.ny-banner-card .ny-tag{
+  display:inline-block;font-size:.78rem;padding:2px 10px;border-radius:999px;
+  background:#00000044;border:1px solid #ffffff33;margin-bottom:8px;
+}
+.ny-banner-card .ny-title{font-size:1.25rem;font-weight:800;color:#ffe07d}
+.ny-banner-card .ny-to{margin:6px 0;font-size:.98rem;opacity:.96}
+.ny-banner-card .ny-msg{font-size:1.05rem;line-height:1.45;margin:8px 0}
+.ny-banner-card .ny-from{font-size:.86rem;opacity:.9;margin-top:8px}
+.ny-banner-card .ny-meta{font-size:.76rem;opacity:.75;margin-top:6px}
+.theme-birthday{background:linear-gradient(135deg,#6d35d4,#ec4899)}
+.theme-newyear{background:linear-gradient(135deg,#0b0a26,#6d35d4,#f59e0b)}
+.theme-christmas{background:linear-gradient(135deg,#064e3b,#b91c1c)}
+.theme-valentine{background:linear-gradient(135deg,#831843,#fb7185)}
+.theme-cheer{background:linear-gradient(135deg,#0f766e,#2563eb)}
+.theme-custom{background:linear-gradient(135deg,#1e1b4b,#7e22ce)}
+
+/* === แจ้งปัญหา & ปุ่มลอย === */
+div#rp{display:none}
+#fab{position:fixed;right:12px;bottom:14px;z-index:45;background:#e5383b;color:#fff;border:2px solid #fff;border-radius:99px;box-shadow:0 4px 14px #0008}
 </style>
 </head><body>
 <header><h1>🎆 Happy New Year 2027 🥂</h1><span id="ny-sub">Wishing you joy, luck and success! ✨</span></header>
@@ -17,6 +63,7 @@ header h1{font-size:2rem;color:#f7c948;text-shadow:0 0 14px #f7c94888}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="app.js"></script>
+
 <script>
 document.querySelectorAll(".snow").forEach((x,i)=>x.textContent=["🎆","✨","🎉","⭐"][i%4]);
 (()=>{
@@ -138,7 +185,8 @@ document.querySelectorAll(".snow").forEach((x,i)=>x.textContent=["🎆","✨","�
   if(android)location.href=link;
 })();
 </script>
-  <script>
+
+<script>
 (()=>{
   const bdays=firebase.firestore().collection("birthdays");
   const M="มกราคม กุมภาพันธ์ มีนาคม เมษายน พฤษภาคม มิถุนายน กรกฎาคม สิงหาคม กันยายน ตุลาคม พฤศจิกายน ธันวาคม".split(" ");
@@ -179,8 +227,9 @@ document.querySelectorAll(".snow").forEach((x,i)=>x.textContent=["🎆","✨","�
   };
   if(D)render();
 })();
-  </script>
-  <script>
+</script>
+
+<script>
 (()=>{
   const reports=firebase.firestore().collection("reports");
   let list=[],stop=null;
@@ -214,11 +263,8 @@ document.querySelectorAll(".snow").forEach((x,i)=>x.textContent=["🎆","✨","�
   });
   if(D)render();
 })();
-  </script>
-  <style>
-div#rp{display:none}
-#fab{position:fixed;right:12px;bottom:14px;z-index:45;background:#e5383b;color:#fff;border:2px solid #fff;border-radius:99px;box-shadow:0 4px 14px #0008}
-</style>
+</script>
+
 <script>
 (()=>{
   const fab=document.createElement("button");
@@ -253,36 +299,6 @@ div#rp{display:none}
   if(D)render();
 })();
 </script>
-
-<style>
-.box.pin{
-  position:relative;overflow:hidden;
-  background:linear-gradient(155deg,#1b113d 0%,#33196b 52%,#5b1d68 100%) !important;
-  color:#fff !important;border:2px solid #f7c948 !important;border-radius:22px !important;
-  padding:18px !important;box-shadow:0 14px 34px #00000099,0 0 0 1px #f7c94844 inset,0 0 24px #f7c94833 !important;
-}
-.box.pin::before{
-  content:"";position:absolute;inset:-40% -20% auto auto;width:220px;height:220px;
-  background:radial-gradient(circle,#f7c94838 0%,transparent 70%);pointer-events:none;
-}
-.box.pin b{color:#ffe07d !important;font-size:2.15rem !important;letter-spacing:-.5px;text-shadow:0 2px 14px #f7c94855}
-.pin-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.pin-pct{background:linear-gradient(90deg,#f7c948,#ffdf85);color:#1d1238;border-radius:999px;padding:3px 11px;font-size:.82rem;font-weight:800;box-shadow:0 4px 12px #f7c94844}
-.pin-bar{position:relative;height:14px;background:#ffffff1c;border:1px solid #ffffff2e;border-radius:999px;overflow:hidden;margin:12px 0 8px}
-.pin-bar i{display:block;height:100%;background:linear-gradient(90deg,#f7c948 0%,#a3e635 55%,#34d399 100%);border-radius:999px;box-shadow:0 0 14px #34d39988;transition:width .4s ease}
-.pin-sub{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:.88rem;color:#f3e8ff}
-.pin-rem{color:#fde68a;font-weight:700}
-.box.pin button{background:#ffffff1c;color:#fff;border:1px solid #f7c94888;border-radius:12px;padding:7px 13px;font-weight:700;backdrop-filter:blur(6px)}
-.box.pin button:active{transform:scale(.97)}
-
-.card-preview{border-radius:18px;padding:20px;color:#fff;text-align:center;margin:12px 0;box-shadow:0 10px 24px #0005}
-.theme-birthday{background:linear-gradient(135deg,#6d35d4,#ec4899)}
-.theme-newyear{background:linear-gradient(135deg,#0b0a26,#6d35d4,#f59e0b)}
-.theme-christmas{background:linear-gradient(135deg,#064e3b,#b91c1c)}
-.theme-valentine{background:linear-gradient(135deg,#831843,#fb7185)}
-.theme-cheer{background:linear-gradient(135deg,#0f766e,#2563eb)}
-.theme-custom{background:linear-gradient(135deg,#1e1b4b,#7e22ce)}
-</style>
 
 <script>
 (()=>{
@@ -330,4 +346,240 @@ div#rp{display:none}
   async function showAllBirthdays(){
     const got=await loadBdays(true);
     if(!got)return alert("ดูวันเกิดทั้งหมดไม่ได้ (เช็ก Rules ของ birthdays ให้ allow read: if true;)");
-    const row=(s,day)=>`<div style="display:flex;
+    const row=(s,day)=>`<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;background:#f3edff;border-radius:12px;padding:8px;margin:6px 0;text-align:left">
+      <div style="display:flex;gap:10px;align-items:center"><b style="background:#6d35d4;color:#fff;border-radius:10px;min-width:44px;text-align:center;padding:4px">${day}</b><span>${s.n}. ${esc(s.name)}</span></div>
+      ${role?`<button type="button" data-bd-edit="${esc(s.id)}">✏️</button>`:""}</div>`;
+    const groups=M.map((name,i)=>{
+      const list=D.students.filter(s=>got[s.id]?.m===i+1).sort((a,b)=>got[a.id].d-got[b.id].d);
+      return list.length?`<h3>🎈 ${name}</h3>${list.map(s=>row(s,got[s.id].d)).join("")}`:"";
+    }).join("");
+    const none=D.students.filter(s=>!got[s.id]).sort((a,b)=>a.n-b.n);
+    document.getElementById("bd-all-modal")?.remove();
+    const box=document.createElement("div");
+    box.id="bd-all-modal";
+    box.style.cssText="position:fixed;inset:0;z-index:85;background:#000c;overflow:auto;padding:14px";
+    box.innerHTML=`<div class="box" style="max-width:480px;margin:auto;text-align:center">
+      <div style="text-align:right"><button type="button" id="ba-close">✖</button></div>
+      <h2>📅 วันเกิดเพื่อนทั้งห้อง</h2>
+      <p>กรอกแล้ว ${D.students.length-none.length}/${D.students.length} คน</p>
+      ${groups||"<p>ยังไม่มีข้อมูลวันเกิด</p>"}
+      <details><summary>⏳ ยังไม่กรอก ${none.length} คน</summary>${none.map(s=>row(s,"–")).join("")}</details>
+    </div>`;
+    box.querySelector("#ba-close").onclick=()=>box.remove();
+    box.addEventListener("click",e=>{
+      const id=e.target.dataset.bdEdit;
+      if(!id||!role)return;
+      const stu=D.students.find(s=>s.id===id);
+      form("แก้วันเกิด: "+stu.name,[["วัน",Array.from({length:31},(_,i)=>[i+1,i+1])],["เดือน",M.map((t,i)=>[i+1,t])]],(d,m)=>{
+        if(+d>new Date(2024,+m,0).getDate())return alert("วันที่ไม่ถูกต้อง");
+        bdays.doc(id).set({m:+m,d:+d}).then(()=>{bdCache=null;showAllBirthdays()}).catch(()=>alert("บันทึกไม่สำเร็จ เช็ก Rules"));
+      });
+    });
+    document.body.appendChild(box);
+  }
+
+  async function paintMonthBanner(){
+    const app=document.getElementById("app");
+    if(!app||typeof D==="undefined"||!D)return;
+    const got=await loadBdays();
+    if(!got)return;
+    const now=new Date(Date.now()+7*3600000), curM=now.getUTCMonth()+1;
+    const list=D.students.filter(s=>got[s.id]?.m===curM).sort((a,b)=>got[a.id].d-got[b.id].d);
+    document.getElementById("bd-month-bar")?.remove();
+    const html=`<div class="box" id="bd-month-bar" style="background:#fffdf5;border-left:6px solid #6d35d4">
+      <b>🗓️ วันเกิดเดือน${M[curM-1]}</b><br>
+      ${list.length?list.map(s=>`• วันที่ <b>${got[s.id].d}</b>: ${esc(s.name)}`).join("<br>"):"เดือนนี้ยังไม่มีข้อมูลวันเกิด"}
+      <div style="margin-top:8px"><button type="button" id="btn-all-bd-public">📅 ดูวันเกิดทั้งห้อง</button></div>
+    </div>`;
+    const anchor=app.querySelector(".hero");
+    if(anchor)anchor.insertAdjacentHTML("afterend",html);
+    else app.insertAdjacentHTML("afterbegin",html);
+    document.getElementById("btn-all-bd-public")?.addEventListener("click",showAllBirthdays);
+  }
+
+  const LS_KEY="ny_broadcast_card_v1";
+  const isMgr=()=>typeof role!=="undefined"&&role==="m";
+  const readerName=()=>{
+    if(typeof D==="undefined"||!Array.isArray(D?.students)||typeof me==="undefined")return"";
+    return D.students.find(s=>s.id===me)?.name||"";
+  };
+
+  function getCard(){
+    let c=null;
+    try{if(typeof D!=="undefined"&&D?.nyCard)c=D.nyCard;}catch{}
+    if(!c){try{c=JSON.parse(localStorage.getItem(LS_KEY)||"null");}catch{}}
+    if(!c||!c.msg)return null;
+    if(c.expiresAt&&Date.now()>Number(c.expiresAt))return null;
+    return c;
+  }
+
+  function setCard(c){
+    try{localStorage.setItem(LS_KEY,c?JSON.stringify(c):"");}catch{}
+    if(typeof D!=="undefined"&&D){
+      if(c)D.nyCard=c;else delete D.nyCard;
+      if(isMgr()&&typeof save==="function"){try{save();}catch{}}
+    }
+    paintCard();
+  }
+
+  function formatTo(c){
+    if(c.mode==="open")return "";
+    if(c.mode==="reader"){
+      const n=readerName();
+      return n?`ถึง ${n}`:"ถึงคุณ";
+    }
+    return c.to?`ถึง ${c.to}`:"";
+  }
+
+  function paintCard(){
+    const app=document.getElementById("app");
+    if(!app)return;
+    document.getElementById("ny-broadcast-box")?.remove();
+    const c=getCard();
+    if(!c)return;
+    const toLine=formatTo(c);
+    const expTxt=c.expiresAt?`หมดอายุ ${new Date(c.expiresAt).toLocaleString("th-TH",{dateStyle:"short",timeStyle:"short"})}`:"ไม่หมดอายุ";
+    const box=document.createElement("div");
+    box.id="ny-broadcast-box";
+    box.className=`ny-banner-card theme-${c.theme||"newyear"}`;
+    box.innerHTML=`
+      <div class="ny-tag">${esc(c.badge||"ประกาศจากผู้จัดการ")}</div>
+      <div class="ny-title">${esc(c.title||"🎆 Happy New Year 2027")}</div>
+      ${toLine?`<div class="ny-to"><b>${esc(toLine)}</b></div>`:""}
+      <div class="ny-msg">${esc(c.msg)}</div>
+      ${c.from?`<div class="ny-from">จาก ${esc(c.from)}</div>`:""}
+      <div class="ny-meta">${esc(expTxt)}${isMgr()?` · <button type="button" id="ny-card-clear" style="padding:2px 8px;border-radius:8px">ลบการ์ด</button>`:""}</div>
+    `;
+    const hero=app.querySelector(".hero");
+    if(hero)hero.insertAdjacentElement("afterend",box);
+    else app.prepend(box);
+    box.querySelector("#ny-card-clear")?.addEventListener("click",()=>{
+      if(confirm("ลบการ์ดประกาศนี้ออกไหม?"))setCard(null);
+    });
+  }
+
+  function syncHeader(){
+    const subEl=document.getElementById("ny-sub"), ogDesc=document.querySelector('meta[property="og:description"]');
+    const t=(typeof D!=="undefined"&&D?.nySub)||"Wishing you joy, luck and success! ✨";
+    if(subEl)subEl.textContent=t;
+    if(ogDesc)ogDesc.setAttribute("content",t);
+    const hdr=document.querySelector("header");
+    let bar=document.getElementById("hdr-actions");
+    if(hdr&&!bar){
+      bar=document.createElement("div");
+      bar.id="hdr-actions";
+      bar.style.cssText="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px";
+      bar.innerHTML=`<button type="button" id="btn-hdr-bd" style="background:#ffffff22;color:#fff;border:1px solid #ffffff66;border-radius:99px;padding:4px 12px;font-size:.85rem">📅 วันเกิดทั้งห้อง</button>`;
+      hdr.appendChild(bar);
+      bar.querySelector("#btn-hdr-bd").onclick=showAllBirthdays;
+    }
+    let mgrBtn=document.getElementById("btn-mgr-card");
+    if(isMgr()&&bar&&!mgrBtn){
+      mgrBtn=document.createElement("button");
+      mgrBtn.type="button";mgrBtn.id="btn-mgr-card";mgrBtn.textContent="👑 สร้างการ์ดประกาศ";
+      mgrBtn.style.cssText="background:#f7c948;color:#1d1238;border:none;border-radius:999px;padding:4px 14px;font-weight:800;font-size:.85rem";
+      mgrBtn.onclick=openMaker;
+      bar.appendChild(mgrBtn);
+    }else if(!isMgr()&&mgrBtn){
+      mgrBtn.remove();
+    }
+  }
+
+  function openMaker(){
+    if(!isMgr())return alert("เฉพาะผู้จัดการเท่านั้นที่สร้างการ์ดนี้ได้");
+    document.getElementById("ny-maker-modal")?.remove();
+    const students=(typeof D!=="undefined"&&Array.isArray(D?.students))?D.students.slice().sort((a,b)=>a.n-b.n):[];
+    const cur=getCard()||{};
+    const box=document.createElement("div");
+    box.id="ny-maker-modal";
+    box.style.cssText="position:fixed;inset:0;z-index:90;background:#000c;overflow:auto;padding:16px";
+    box.innerHTML=`<div class="box" style="max-width:480px;margin:4vh auto">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">👑 สร้างการ์ดประกาศ (ผู้จัดการ)</h3>
+        <button type="button" id="nm-close">✖</button>
+      </div>
+      <label style="display:block;margin-top:10px">ธีม</label>
+      <select class="wide" id="nm-theme">
+        <option value="newyear">🎆 ปีใหม่ 2027</option>
+        <option value="birthday">🎂 วันเกิด</option>
+        <option value="christmas">🎄 คริสต์มาส</option>
+        <option value="valentine">💘 วาเลนไทน์</option>
+        <option value="cheer">🌟 ให้กำลังใจ</option>
+        <option value="custom">✨ กำหนดเอง</option>
+      </select>
+      <input class="wide" id="nm-title" placeholder="หัวข้อการ์ด" value="${esc(cur.title||"🎆 Happy New Year 2027")}" style="margin-top:6px">
+      <label style="display:block;margin-top:8px">โหมดผู้รับ</label>
+      <select class="wide" id="nm-mode">
+        <option value="reader">👤 ตามชื่อคนที่เปิดอ่าน (อัตโนมัติ)</option>
+        <option value="named">✍️ ระบุชื่อผู้รับเอง</option>
+        <option value="open">🕊️ อวยพรลอย ไม่ระบุผู้รับ</option>
+      </select>
+      <div id="nm-named-wrap" style="display:none;margin-top:6px">
+        <select class="wide" id="nm-stu"><option value="">-- เลือกจากรายชื่อ --</option>${students.map(s=>`<option value="${esc(s.name)}">${s.n}. ${esc(s.name)}</option>`).join("")}</select>
+        <input class="wide" id="nm-to" placeholder="หรือพิมพ์ชื่อผู้รับ" value="${esc(cur.to||"")}" style="margin-top:6px">
+      </div>
+      <input class="wide" id="nm-from" placeholder="ชื่อผู้เขียน (เช่น ผู้จัดการห้อง)" value="${esc(cur.from||readerName()||"ผู้จัดการห้อง")}" style="margin-top:6px">
+      <textarea class="wide" id="nm-msg" rows="3" maxlength="240" style="margin-top:6px">${esc(cur.msg||"ขอให้มีความสุข สมหวังทุกอย่างนะ 🎉")}</textarea>
+      <label style="display:block;margin-top:8px">ตั้งเวลาให้การ์ดหาย</label>
+      <select class="wide" id="nm-ttl">
+        <option value="0">ไม่หมดอายุ</option>
+        <option value="6">6 ชั่วโมง</option>
+        <option value="24" selected>24 ชั่วโมง (1 วัน)</option>
+        <option value="72">3 วัน</option>
+        <option value="168">7 วัน</option>
+      </select>
+      <div id="nm-preview" class="ny-banner-card theme-newyear"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+        <button type="button" class="main" id="nm-publish">📢 เผยแพร่การ์ด</button>
+        <button type="button" id="nm-clear">🗑️ ลบการ์ดปัจจุบัน</button>
+      </div>
+    </div>`;
+    document.body.appendChild(box);
+
+    const th=box.querySelector("#nm-theme"), ti=box.querySelector("#nm-title"), md=box.querySelector("#nm-mode");
+    const nw=box.querySelector("#nm-named-wrap"), st=box.querySelector("#nm-stu"), to=box.querySelector("#nm-to");
+    const fr=box.querySelector("#nm-from"), mg=box.querySelector("#nm-msg"), ttl=box.querySelector("#nm-ttl"), pv=box.querySelector("#nm-preview");
+
+    if(cur.theme)th.value=cur.theme;
+    if(cur.mode)md.value=cur.mode;
+
+    const draw=()=>{
+      nw.style.display=md.value==="named"?"":"none";
+      const sample={mode:md.value,to:to.value.trim(),from:fr.value.trim(),msg:mg.value.trim(),title:ti.value.trim()||"🎆 Happy New Year 2027",theme:th.value};
+      const toLine=formatTo(sample);
+      pv.className=`ny-banner-card theme-${sample.theme}`;
+      pv.innerHTML=`<div class="ny-tag">ตัวอย่าง</div><div class="ny-title">${esc(sample.title)}</div>${toLine?`<div class="ny-to"><b>${esc(toLine)}</b></div>`:""}<div class="ny-msg">${esc(sample.msg)}</div>${sample.from?`<div class="ny-from">จาก ${esc(sample.from)}</div>`:""}`;
+    };
+    st.addEventListener("change",()=>{if(st.value){to.value=st.value;draw();}});
+    [th,ti,md,to,fr,mg,ttl].forEach(el=>el.addEventListener("input",draw));
+    [th,md,ttl].forEach(el=>el.addEventListener("change",draw));
+    draw();
+
+    box.querySelector("#nm-close").onclick=()=>box.remove();
+    box.querySelector("#nm-clear").onclick=()=>{setCard(null);box.remove();};
+    box.querySelector("#nm-publish").onclick=()=>{
+      const msg=mg.value.trim();
+      if(!msg)return alert("กรอกข้อความอวยพรก่อนนะ");
+      const hours=Number(ttl.value)||0;
+      setCard({
+        theme:th.value,
+        title:ti.value.trim()||"🎆 Happy New Year 2027",
+        mode:md.value,
+        to:to.value.trim(),
+        from:fr.value.trim(),
+        msg,
+        expiresAt:hours?Date.now()+hours*3600000:0,
+        at:Date.now()
+      });
+      box.remove();
+      alert("เผยแพร่การ์ดแล้ว ✅");
+    };
+  }
+
+  const app=document.getElementById("app");
+  if(app)new MutationObserver(()=>{syncHeader();paintCard();upgradePin();}).observe(app,{childList:true,subtree:false});
+  window.addEventListener("ny:rendered",()=>{syncHeader();paintMonthBanner();paintCard();upgradePin();});
+  syncHeader();paintMonthBanner();paintCard();upgradePin();
+})();
+</script>
+</body></html>
