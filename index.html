@@ -13,8 +13,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans Tha
 main{max-width:1100px;margin:auto;padding:10px}
 header,.hero{background:linear-gradient(120deg,#6d4aff,#ff5fa2);color:#fff;border-radius:20px;padding:14px;margin:10px 0}
 .hero.pool{background:linear-gradient(120deg,#1f9d62,#2b78e4)}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
 h1{font-size:1.2rem;margin:0}.hero b{display:block;font-size:2.1rem}
+.role-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.82rem;background:rgba(255,255,255,.18)}
+.dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}
+.prog{height:8px;border-radius:999px;background:rgba(255,255,255,.28);overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;background:#fff;border-radius:999px;transition:width .25s}
 .pinbar{position:sticky;top:6px;z-index:40;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;background:linear-gradient(120deg,#1b1530,#3d2b7a);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:10px 14px;margin:6px 0 10px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
 .pinbar b{font-size:1.15rem}
 .pinbar .sub{font-size:.88rem;opacity:.92}
@@ -40,35 +44,95 @@ dialog input{width:110px;flex:1}
 .tx{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .tx:last-child{border-bottom:0}
 .in{color:#22b573;font-weight:700}.out{color:#ef5b7b;font-weight:700}
+#toast{position:fixed;right:14px;bottom:14px;z-index:90;background:#1e1836;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:9px 14px;box-shadow:0 8px 24px rgba(0,0,0,.28);opacity:0;transform:translateY(8px);pointer-events:none;transition:all .2s}
+#toast.show{opacity:1;transform:translateY(0)}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:95;overflow:hidden}
+.confetti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:fall var(--d,1.4s) ease-out forwards}
+@keyframes fall{to{transform:translateY(100vh) rotate(540deg);opacity:0}}
 </style></head><body>
 <div id="loading"><div>⏳</div><p id="loadtext">กำลังโหลดข้อมูล…</p></div>
 <main id="app"></main>
 <dialog id="dlg"></dialog>
+<div id="toast"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 const EMAIL="treasurer@class.app";
+const DEFAULT_STAFF_PIN="171252";
 firebase.initializeApp({apiKey:"AIzaSyCTez_LUKb6QXbx9Rxj1Zh33vt_jRWqoqk",authDomain:"class-treasurer.firebaseapp.com",projectId:"class-treasurer",appId:"1:1095080725532:web:bc946487fce312789623d9"});
 const auth=firebase.auth(),ref=firebase.firestore().doc("class/data");
 const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const baht=n=>n.toLocaleString("th-TH")+" บาท",val=x=>(x?.c||0)+(x?.t||0);
-let D={students:[],projects:[],ledger:[],pools:[],pinnedId:""},admin=false,ready=false,cur="",q="",flt="all",qrOpen=false,poolFilter="all";
+let D={students:[],projects:[],ledger:[],pools:[],pinnedId:"",staffPin:DEFAULT_STAFF_PIN,presence:{online:false,role:"",at:0}},role="viewer",ready=false,cur="",q="",flt="all",qrOpen=false,poolFilter="all",toastTimer=null,soundOn=true,was100=false;
+const canEdit=()=>role==="manager"||role==="staff";
+const isManager=()=>role==="manager";
+const staffPin=()=>String(D.staffPin||DEFAULT_STAFF_PIN);
 const slow=setTimeout(()=>{const t=$("#loadtext");if(t)t.textContent="โหลดนานผิดปกติ เช็กเน็ตแล้วรีเฟรช"},10000);
+
+function chime(type="pop"){
+  if(!soundOn)return;
+  try{
+    const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    const ctx=new C(),o=ctx.createOscillator(),g=ctx.createGain();
+    o.connect(g);g.connect(ctx.destination);
+    const now=ctx.currentTime;
+    if(type==="win"){o.type="triangle";o.frequency.setValueAtTime(523,now);o.frequency.setValueAtTime(659,now+.09);o.frequency.setValueAtTime(784,now+.18);g.gain.setValueAtTime(.08,now);g.gain.exponentialRampToValueAtTime(.001,now+.36);o.start(now);o.stop(now+.37)}
+    else if(type==="out"){o.type="sine";o.frequency.setValueAtTime(360,now);o.frequency.exponentialRampToValueAtTime(210,now+.16);g.gain.setValueAtTime(.07,now);g.gain.exponentialRampToValueAtTime(.001,now+.18);o.start(now);o.stop(now+.19)}
+    else{o.type="sine";o.frequency.setValueAtTime(587,now);o.frequency.exponentialRampToValueAtTime(784,now+.11);g.gain.setValueAtTime(.07,now);g.gain.exponentialRampToValueAtTime(.001,now+.13);o.start(now);o.stop(now+.14)}
+  }catch{}
+}
+function burst(){
+  const wrap=document.createElement("div");wrap.className="confetti";
+  const colors=["#ff5fa2","#6d4aff","#22b573","#f2b705","#38bdf8"];
+  for(let i=0;i<26;i++){
+    const p=document.createElement("i");
+    p.style.left=(Math.random()*100)+"%";
+    p.style.background=colors[i%colors.length];
+    p.style.setProperty("--d",(1+Math.random()*.8)+"s");
+    p.style.animationDelay=(Math.random()*.25)+"s";
+    wrap.appendChild(p);
+  }
+  document.body.appendChild(wrap);setTimeout(()=>wrap.remove(),2200);
+}
+function toast(msg){
+  const el=$("#toast");if(!el)return;
+  el.textContent=msg;el.classList.add("show");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),1800);
+}
 function normalizeData(raw){
-  const d=Object.assign({students:[],projects:[],ledger:[],pools:[],pinnedId:""},raw||{});
+  const d=Object.assign({students:[],projects:[],ledger:[],pools:[],pinnedId:"",staffPin:DEFAULT_STAFF_PIN,presence:{online:false,role:"",at:0}},raw||{});
   d.students=Array.isArray(d.students)?d.students:[];
   d.projects=Array.isArray(d.projects)?d.projects:[];
   d.ledger=Array.isArray(d.ledger)?d.ledger:[];
   d.pools=Array.isArray(d.pools)?d.pools:[];
   d.pinnedId=typeof d.pinnedId==="string"?d.pinnedId:"";
+  d.staffPin=typeof d.staffPin==="string"&&d.staffPin.trim()?d.staffPin.trim():DEFAULT_STAFF_PIN;
+  d.presence=d.presence&&typeof d.presence==="object"?d.presence:{online:false,role:"",at:0};
   d.projects.forEach(p=>{p.funds=Array.isArray(p.funds)?p.funds:[];p.pay=p.pay&&typeof p.pay==="object"?p.pay:{};});
   return d;
 }
 ref.onSnapshot(s=>{if(s.exists){D=normalizeData(JSON.parse(s.data().json));ready=true}clearTimeout(slow);$("#loading")?.remove();render()},
   ()=>{const t=$("#loadtext");if(t)t.textContent="โหลดไม่สำเร็จ ลองรีเฟรช"});
-auth.onAuthStateChanged(u=>{admin=!!u&&u.email===EMAIL;render()});
+auth.onAuthStateChanged(u=>{
+  if(u&&u.email===EMAIL){role="manager";syncPresence(true,"manager")}
+  else if(role==="manager")role="viewer";
+  render();
+});
+function syncPresence(online,r){
+  if(!ready)return;
+  const authed=!!auth.currentUser&&auth.currentUser.email===EMAIL;
+  if(!authed)return;
+  D.presence={online,role:online?r:"",at:Date.now()};
+  ref.set({json:JSON.stringify(D)}).catch(()=>{});
+}
+function presenceText(){
+  const pr=D.presence||{};
+  const fresh=pr.online&&(Date.now()-(pr.at||0)<15*60*1000);
+  if(!fresh)return"ผู้ดูแลออฟไลน์";
+  return pr.role==="manager"?"ผู้จัดการออนไลน์ (1 คน)":"ผู้ดูแลออนไลน์ (1 คน)";
+}
 const isPool=p=>p?.kind==="pool";
 const project=()=>D.projects.find(p=>p.id===cur)||D.projects.find(p=>!p.archived)||D.projects[0];
 function poolTx(pid){return D.pools.filter(x=>x.pid===pid)}
@@ -93,9 +157,10 @@ function stat(p,s){
   p.funds.forEach(f=>{const x=p.pay[s.id]?.[f.id],n=x?.x?0:f.amt;paid+=val(x);need+=n;due+=Math.max(0,n-val(x))});
   return{due,c:p.funds.length&&!due?"g":paid?"y":"r",skip:p.funds.length&&!need&&!paid};
 }
-function save(){
-  if(!admin||!ready)return alert("ยังโหลดข้อมูลไม่เสร็จ");
-  ref.set({json:JSON.stringify(D)}).catch(e=>alert("บันทึกไม่สำเร็จ: "+e.message));render();
+function save(sound="pop"){
+  if(!canEdit()||!ready)return alert("โหมดผู้ชมดูได้อย่างเดียวครับ");
+  if(auth.currentUser&&auth.currentUser.email===EMAIL)D.presence={online:true,role,at:Date.now()};
+  ref.set({json:JSON.stringify(D)}).then(()=>{toast("บันทึกแล้ว");chime(sound)}).catch(e=>alert("บันทึกไม่สำเร็จ: "+e.message));render();
 }
 function dataUrlToBlob(url){
   const parts=url.split(",");
@@ -114,27 +179,27 @@ function cards(){
     <div class="funds">${p.funds.map(f=>{
       const x=p.pay[s.id]?.[f.id],v=val(x);
       const [cls,txt]=x?.x?["skip","🚫 ไม่ต้องจ่าย"]:v<f.amt?(v?["part","⏳ "+v+"/"+f.amt]:["","❌ ยังไม่จ่าย"]):x?.c&&x?.t?["cash","💵📲 ผสม"]:x?.t?["bank","📲 โอน "+v]:["cash","💵 สด "+v];
-      return`<button class="${cls}" ${admin?`data-a="tap" data-id="${id}" data-f="${esc(f.id)}"`:""}>${esc(f.name)}<br>${txt}</button>`}).join("")}</div>
-    ${admin?`<div class="row"><button data-a="student" data-id="${id}">✏️ พิมพ์ยอด/แก้ชื่อ</button></div>`:""}</div>`}).join("");
+      return`<button class="${cls}" ${canEdit()?`data-a="tap" data-id="${id}" data-f="${esc(f.id)}"`:""}>${esc(f.name)}<br>${txt}</button>`}).join("")}</div>
+    ${canEdit()?`<div class="row"><button data-a="student" data-id="${id}">✏️ พิมพ์ยอด/แก้ชื่อ</button></div>`:""}</div>`}).join("");
 }
 function poolView(p){
   const allTxs=poolTx(p.id).slice().reverse();
   const txs=allTxs.filter(x=>poolFilter==="all"||x.type===poolFilter);
   return`<div class="box">
-    ${admin?`<div class="row">
+    ${canEdit()?`<div class="row">
       <select id="pt"><option value="in">➕ ฝากเข้า</option><option value="out">➖ ถอนออก</option></select>
       <select id="pw"><option value="c">💵 สด</option><option value="t">📲 โอน</option></select>
       <input id="pn_note" placeholder="เช่น ฝากเงินห้อง / ซื้อของ">
       <input id="pa" type="number" min="1" placeholder="บาท">
       <button data-a="addpool" class="on">บันทึก</button>
-    </div>`:`<p>ดูยอดเงินและประวัติฝาก-ถอนของโปรเจกต์นี้ได้เลย</p>`}
+    </div>`:`<p>👀 โหมดดูอย่างเดียว: เช็กยอดเงินและประวัติฝาก-ถอนได้ทันที</p>`}
     <div class="row">
       <b>📜 ประวัติฝาก-ถอน</b>
       <button data-a="pflt" data-id="all" class="${poolFilter==="all"?"on":""}">ทั้งหมด</button>
       <button data-a="pflt" data-id="in" class="${poolFilter==="in"?"on":""}">ฝากเข้า</button>
       <button data-a="pflt" data-id="out" class="${poolFilter==="out"?"on":""}">ถอนออก</button>
     </div>
-    ${txs.length?txs.map(x=>`<div class="tx"><div><div><b>${esc(x.note||"รายการ")}</b> · <small>${esc(x.date)}</small></div><small>${x.way==="t"?"📲 โอน":"💵 สด"}</small></div><div class="row" style="margin:0"><span class="${x.type==="in"?"in":"out"}">${x.type==="in"?"+":"−"}${baht(+x.amt)}</span>${admin?`<button data-a="delpool" data-id="${esc(x.id)}">ลบ</button>`:""}</div></div>`).join(""):"<p>ยังไม่มีรายการ</p>"}
+    ${txs.length?txs.map(x=>`<div class="tx"><div><div><b>${esc(x.note||"รายการ")}</b> · <small>${esc(x.date)}</small></div><small>${x.way==="t"?"📲 โอน":"💵 สด"}</small></div><div class="row" style="margin:0"><span class="${x.type==="in"?"in":"out"}">${x.type==="in"?"+":"−"}${baht(+x.amt)}</span>${canEdit()?`<button data-a="delpool" data-id="${esc(x.id)}">ลบ</button>`:""}</div></div>`).join(""):"<p>ยังไม่มีรายการ</p>"}
   </div>`;
 }
 function rosterLedgerView(p){
@@ -143,7 +208,7 @@ function rosterLedgerView(p){
   const sign=t=>t==="out"?"−":"+";
   const cls=t=>t==="out"?"out":"in";
   return`<div class="box"><b>🧾 ฝาก-ถอน / คืนเงินของโปรเจกต์นี้</b>
-    ${admin?`<div class="row">
+    ${canEdit()?`<div class="row">
       <select id="lt">
         <option value="out">➖ ถอนออก</option>
         <option value="return">↩️ คืนกลับเข้ากอง</option>
@@ -154,7 +219,7 @@ function rosterLedgerView(p){
       <input id="la" type="number" min="1" placeholder="บาท">
       <button data-a="addl" class="on">บันทึก</button>
     </div>`:""}
-    ${items.length?items.map(l=>`<div class="tx"><div><div><b>${esc(l.note)}</b> · <small>${label(l.type)} · ${esc(l.date)}</small></div><small>${l.way==="t"?"📲 โอน":"💵 สด"}</small></div><div class="row" style="margin:0"><span class="${cls(l.type)}">${sign(l.type)}${baht(+l.amt)}</span>${admin?`<button data-a="dell" data-id="${esc(l.id)}">ลบ</button>`:""}</div></div>`).join(""):"<p>ยังไม่มีรายการเบิก-คืนของโปรเจกต์นี้</p>"}
+    ${items.length?items.map(l=>`<div class="tx"><div><div><b>${esc(l.note)}</b> · <small>${label(l.type)} · ${esc(l.date)}</small></div><small>${l.way==="t"?"📲 โอน":"💵 สด"}</small></div><div class="row" style="margin:0"><span class="${cls(l.type)}">${sign(l.type)}${baht(+l.amt)}</span>${canEdit()?`<button data-a="dell" data-id="${esc(l.id)}">ลบ</button>`:""}</div></div>`).join(""):"<p>ยังไม่มีรายการเบิก-คืนของโปรเจกต์นี้</p>"}
   </div>`;
 }
 function pinBarHtml(){
@@ -168,45 +233,61 @@ function pinBarHtml(){
       <b>${baht(ps.total)}</b> <span class="sub">💵 ${baht(ps.c)} · 📲 ${baht(ps.t)}</span>
     </div>
     <div class="row" style="margin:0">
+      ${pinProj.qr?`<button type="button" data-a="openPinQr">📸 QR</button>`:""}
       ${!isCurrent?`<button type="button" data-a="jumpPin">เปิดดู</button>`:""}
-      ${admin?`<button type="button" data-a="unpin">เลิกปักหมุด</button>`:""}
+      ${isManager()?`<button type="button" data-a="unpin">เลิกปักหมุด</button>`:""}
     </div>
   </div>`;
 }
 function render(){
-  const p=project(),A=admin;
+  const p=project(),R=role;
   const poolMode=!!(p&&isPool(p));
   const sum=projectSum(p);
   const heroTitle=poolMode?("🏦 เงินใน "+esc(p.name)):("📁 ยอดใน "+esc(p?.name||"โปรเจกต์"));
+  const totalStu=D.students.length;
+  const doneStu=p&&!poolMode?D.students.filter(s=>stat(p,s).c==="g").length:0;
+  const pct=totalStu?Math.round((doneStu/totalStu)*100):0;
+  if(!poolMode&&totalStu&&pct===100&&!was100){was100=true;burst();chime("win")}
+  else if(pct<100)was100=false;
   const count=k=>p&&!poolMode?D.students.filter(s=>k==="all"||stat(p,s).c===k).length:0;
   const isPinned=!!(p&&D.pinnedId===p.id);
-  $("#app").innerHTML=`<header><h1>🐷 เงินห้องเรียน ✨</h1><button data-a="${A?"lock":"unlock"}">${A?"🔓 ออก":"🔒 เหรัญญิก"}</button></header>
+  const roleLabel=R==="manager"?"👑 ผู้จัดการ":R==="staff"?"✏️ ผู้ดูแล":"👀 ผู้ชม";
+  $("#app").innerHTML=`<header>
+    <div><h1>🐷 เงินห้องเรียน ✨</h1><div class="role-chip"><i class="dot"></i>${esc(presenceText())} · ${roleLabel}</div></div>
+    <div class="row" style="margin:0">
+      <button type="button" data-a="sound">${soundOn?"🔊 เสียง":"🔇 ปิดเสียง"}</button>
+      ${isManager()?'<button type="button" data-a="setStaffPin">🔑 รหัสผู้ดูแล</button>':""}
+      <button data-a="${R==="viewer"?"unlock":"lock"}">${R==="viewer"?"🔒 เข้าสู่ระบบ":"🔓 ออก"}</button>
+    </div>
+  </header>
   ${pinBarHtml()}
-  <details class="box" id="qrbox" ${qrOpen?"open":""}><summary>📸 QR พร้อมเพย์ (กดเปิด/ปิด)</summary>${p?.qr?`<img src="${esc(p.qr)}" alt="QR"><div class="row" style="justify-content:center"><button type="button" class="btn" data-a="saveqr">💾 บันทึกรูป</button>${A?'<button type="button" data-a="delqr">🗑️ ลบรูป QR</button>':""}</div>`:"<p>ยังไม่มีรูป</p>"}${A&&p?'<p><input type="file" id="qr" accept="image/*"></p>':""}</details>
-  <div class="hero ${poolMode?"pool":""}">${heroTitle}<b>${baht(sum.total)}</b>💵 สด ${baht(sum.c)} · 📲 โอน ${baht(sum.t)}</div>
+  <details class="box" id="qrbox" ${qrOpen?"open":""}><summary>📸 QR พร้อมเพย์ (กดเปิด/ปิด)</summary>${p?.qr?`<img src="${esc(p.qr)}" alt="QR"><div class="row" style="justify-content:center"><button type="button" class="btn" data-a="saveqr">💾 บันทึกรูป</button>${isManager()?'<button type="button" data-a="delqr">🗑️ ลบรูป QR</button>':""}</div>`:"<p>ยังไม่มีรูป</p>"}${isManager()&&p?'<p><input type="file" id="qr" accept="image/*"></p>':""}</details>
+  <div class="hero ${poolMode?"pool":""}">${heroTitle}<b>${baht(sum.total)}</b>💵 สด ${baht(sum.c)} · 📲 โอน ${baht(sum.t)}${!poolMode&&totalStu?`<div class="prog"><i style="width:${pct}%"></i></div><small style="opacity:.92">จ่ายครบแล้ว ${doneStu}/${totalStu} คน (${pct}%)</small>`:""}</div>
   <div class="row"><select id="proj">${D.projects.map(o=>`<option value="${esc(o.id)}" ${o===p?"selected":""}>${o.id===D.pinnedId?"📌 ":(o.archived?"📦 ":(isPool(o)?"🏦 ":"📁 "))}${esc(o.name)}</option>`).join("")}</select>
-  ${A?`<button data-a="pin">${isPinned?"📍 เลิกปักหมุด":"📌 ปักหมุด"}</button><button data-a="newp">➕ โปรเจกต์</button><button data-a="renamep">✏️ ชื่อโปรเจกต์</button>${p&&!poolMode?`<button data-a="editp">⚙️ กอง</button>`:""}<button data-a="arch">📦 เก็บ/นำออก</button><button data-a="delp">🗑️</button>`:""}</div>
+  <button type="button" data-a="copySum">📋 ก๊อปสรุปส่ง LINE</button>
+  ${isManager()?`<button data-a="pin">${isPinned?"📍 เลิกปักหมุด":"📌 ปักหมุด"}</button><button data-a="newp">➕ โปรเจกต์</button><button data-a="renamep">✏️ ชื่อโปรเจกต์</button>${p&&!poolMode?`<button data-a="editp">⚙️ กอง</button>`:""}<button data-a="arch">📦 เก็บ/นำออก</button><button data-a="delp">🗑️</button>`:""}</div>
   ${poolMode?poolView(p):`
   <div class="row">${[["all","🌈 ทั้งหมด"],["g","🥳 ครบ"],["y","🐣 ไม่ครบ"],["r","🥺 ยังไม่จ่าย"]].map(([k,l])=>`<button data-a="flt" data-id="${k}" class="${flt===k?"on":""}">${l} ${count(k)}</button>`).join("")}<input id="q" placeholder="🔍 เลขที่หรือชื่อ" value="${esc(q)}"></div>
-  ${A?"<p>แตะช่องกอง: 💵 สด → 📲 โอน → 🚫 ไม่ต้องจ่าย → ❌ ล้าง</p>":""}
+  ${canEdit()?"<p>แตะช่องกอง: 💵 สด → 📲 โอน → 🚫 ไม่ต้องจ่าย → ❌ ล้าง</p>":""}
   <div class="grid" id="list">${cards()}</div>
-  ${A?'<div class="row"><button data-a="adds">➕ เพิ่มรายชื่อ</button></div>':""}
+  ${canEdit()?'<div class="row"><button data-a="adds">➕ เพิ่มรายชื่อ</button></div>':""}
   ${p?rosterLedgerView(p):""}`}
-  ${A?'<div class="box">💾 <button data-a="exp">สำรองข้อมูล</button> นำเข้า <input type="file" id="imp" accept=".json"></div>':""}`;
+  ${isManager()?'<div class="box">💾 <button data-a="exp">สำรองข้อมูล</button> นำเข้า <input type="file" id="imp" accept=".json"></div>':""}`;
   $("#qrbox").ontoggle=e=>qrOpen=e.target.open;
 }
 function dialog(html,ok){
   const d=$("#dlg");d.innerHTML=`<form method="dialog">${html}<div class="row"><button class="on" value="ok">ตกลง</button><button value="no" formnovalidate>ปิด</button></div></form>`;
-  d.returnValue="";d.onclose=()=>{if(d.returnValue==="ok")ok()};d.showModal();
+  d.returnValue="";d.onclose=()=>{if(d.returnValue==="ok"&&ok)ok()};d.showModal();
 }
 function student(s){
   const p=project();
   dialog(`<div class="row"><input id="sn" type="number" value="${+s.n}"><input id="sm" value="${esc(s.name)}"></div>
   ${p.funds.map(f=>{const x=p.pay[s.id]?.[f.id]||{};return`<b>${esc(f.name)} (${f.amt})</b><div class="row">💵<input type="number" min="0" data-f="${esc(f.id)}" data-w="c" value="${x.c||""}">📲<input type="number" min="0" data-f="${esc(f.id)}" data-w="t" value="${x.t||""}"></div>`}).join("")}
-  <button type="button" id="ds">ลบรายชื่อนี้</button>`,()=>{
+  ${isManager()?'<button type="button" id="ds">ลบรายชื่อนี้</button>':""}`,()=>{
     s.n=+$("#sn").value;s.name=$("#sm").value.trim();
     document.querySelectorAll("#dlg [data-w]").forEach(i=>{const m=p.pay[s.id]??={},r=m[i.dataset.f]??={};r[i.dataset.w]=Math.max(0,+i.value||0);if(r[i.dataset.w])r.x=false});save()});
-  $("#ds").onclick=()=>{if(!confirm("ลบ "+s.name+" ?"))return;D.students=D.students.filter(o=>o!==s);D.projects.forEach(o=>delete o.pay[s.id]);$("#dlg").close();save()};
+  const ds=$("#ds");
+  if(ds)ds.onclick=()=>{if(!confirm("ลบ "+s.name+" ?"))return;D.students=D.students.filter(o=>o!==s);D.projects.forEach(o=>delete o.pay[s.id]);$("#dlg").close();save("out")};
 }
 function editProject(p,isNew=false){
   const line=f=>`<div class="row fund" data-id="${esc(f.id)}"><input value="${esc(f.name)}"><input type="number" min="0" value="${+f.amt}"><button type="button" onclick="if(confirm('ลบกองนี้?'))this.parentNode.remove()">ลบ</button></div>`;
@@ -233,10 +314,35 @@ function renameProject(p){
     p.name=name;save();
   });
 }
+function buildSummary(p){
+  if(!p)return"";
+  const sum=projectSum(p);
+  const lines=[`💰 ${p.name}`,`ยอดคงเหลือ: ${baht(sum.total)} (สด ${baht(sum.c)} · โอน ${baht(sum.t)})`];
+  if(!isPool(p)&&D.students.length){
+    const g=D.students.filter(s=>stat(p,s).c==="g").length;
+    const y=D.students.filter(s=>stat(p,s).c==="y").length;
+    const r=D.students.filter(s=>stat(p,s).c==="r").length;
+    lines.push(`ครบ ${g} · ไม่ครบ ${y} · ยังไม่จ่าย ${r}`);
+  }
+  return lines.join("\n");
+}
 document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-a]");if(!b)return;
   const a=b.dataset.a,id=b.dataset.id,p=project();
-  if(a==="jumpPin"&&D.pinnedId){cur=D.pinnedId;poolFilter="all";return render()}
+  if(a==="sound"){soundOn=!soundOn;toast(soundOn?"เปิดเสียงแล้ว":"ปิดเสียงแล้ว");if(soundOn)chime("pop");return render()}
+  if(a==="jumpPin"&&D.pinnedId){cur=D.pinnedId;poolFilter="all";chime("pop");return render()}
+  if(a==="openPinQr"){
+    const pinProj=D.projects.find(o=>o.id===D.pinnedId);
+    if(!pinProj?.qr)return;
+    dialog(`<b>📸 QR · ${esc(pinProj.name)}</b><img src="${esc(pinProj.qr)}" alt="QR">`,null);
+    return;
+  }
+  if(a==="copySum"&&p){
+    const txt=buildSummary(p);
+    try{await navigator.clipboard.writeText(txt);toast("ก๊อปสรุปแล้ว");chime("pop")}
+    catch{prompt("ก๊อปข้อความนี้ได้เลย:",txt)}
+    return;
+  }
   if(a==="saveqr"){
     if(!p?.qr)return;
     try{
@@ -244,7 +350,7 @@ document.addEventListener("click",async e=>{
       const url=URL.createObjectURL(blob);
       const l=document.createElement("a");l.href=url;l.download="qr.png";
       document.body.appendChild(l);l.click();l.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),4000);
+      setTimeout(()=>URL.revokeObjectURL(url),4000);toast("กำลังบันทึกรูป");chime("pop");
     }catch{
       const w=window.open(p.qr,"_blank");
       if(!w)alert("กดค้างที่รูป QR เพื่อบันทึกรูปได้เลยครับ");
@@ -253,12 +359,27 @@ document.addEventListener("click",async e=>{
   }
   if(a==="flt"){flt=id;return render()}
   if(a==="pflt"){poolFilter=id;return render()}
-  if(a==="unlock")return dialog('<div class="row"><input id="pin" type="password" inputmode="numeric" placeholder="รหัส"></div>',()=>auth.signInWithEmailAndPassword(EMAIL,$("#pin").value).catch(()=>alert("รหัสไม่ถูก หรือเน็ตมีปัญหา")));
-  if(a==="lock")return auth.signOut();
-  if(!admin||!ready)return;
-  if(a==="pin"&&p){D.pinnedId=D.pinnedId===p.id?"":p.id;save();return}
-  if(a==="unpin"){D.pinnedId="";save();return}
-  if(a==="delqr"&&p?.qr&&confirm("ลบรูป QR ของโปรเจกต์นี้?")){p.qr="";save();return}
+  if(a==="unlock"){
+    dialog(`<p>เลือกสิทธิ์เข้าใช้งาน</p>
+      <div class="row">
+        <select id="mode"><option value="staff">✏️ ผู้ดูแล (กรอกยอด/ฝาก-ถอน)</option><option value="manager">👑 ผู้จัดการ (ทำได้ทุกอย่าง)</option></select>
+        <input id="pin" type="password" placeholder="รหัส">
+      </div>`,()=>{
+      const mode=$("#mode").value,pin=$("#pin").value;
+      if(mode==="staff"){
+        if(pin===staffPin()){role="staff";toast("เข้าสู่โหมดผู้ดูแล");chime("pop");render()}
+        else alert("รหัสผู้ดูแลไม่ถูก");
+      }else{
+        auth.signInWithEmailAndPassword(EMAIL,pin).catch(()=>alert("รหัสผู้จัดการไม่ถูก หรือเน็ตมีปัญหา"));
+      }
+    });
+    return;
+  }
+  if(a==="lock"){
+    if(role==="manager"&&auth.currentUser)await auth.signOut();
+    role="viewer";toast("ออกจากระบบแล้ว");render();return;
+  }
+  if(!canEdit()||!ready)return;
   if(a==="tap"&&p&&!isPool(p)){
     const f=p.funds.find(o=>o.id===b.dataset.f),m=p.pay[id]??={},r=m[f.id]||{},v=val(r);
     if(r.x)m[f.id]={c:0,t:0};
@@ -268,28 +389,41 @@ document.addEventListener("click",async e=>{
     else m[f.id]={c:0,t:v};
     save()}
   if(a==="student")student(D.students.find(s=>s.id===id));
+  if(a==="addpool"&&p){
+    const amt=+$("#pa").value,type=$("#pt").value,note=$("#pn_note").value.trim()||(type==="in"?"ฝากเข้า":"ถอนออก");
+    if(!(amt>0))return alert("ใส่ยอดเงินมากกว่า 0");
+    D.pools.push({id:uid(),pid:p.id,type,way:$("#pw").value,note,amt,date:new Date().toLocaleDateString("th-TH")});
+    save(type==="out"?"out":"pop");
+  }
+  if(a==="delpool"&&confirm("ลบรายการนี้?")){D.pools=D.pools.filter(x=>x.id!==id);save("out")}
+  if(a==="adds")dialog('<p>เลขที่ เว้นวรรค ชื่อ</p><textarea id="bulk" rows="6"></textarea>',()=>{$("#bulk").value.split("\n").forEach(l=>{const m=l.trim().match(/^(\d+)[.\s]+(.+)$/);if(m)D.students.push({id:uid(),n:+m[1],name:m[2]})});save()});
+  if(a==="addl"&&p){const amt=+$("#la").value,type=$("#lt").value,note=$("#ln").value.trim()||(type==="out"?"ถอนออก":type==="return"?"คืนเข้ากอง":"ฝากเพิ่ม");if(!(amt>0))return alert("ใส่ยอดเงินมากกว่า 0");D.ledger.push({id:uid(),pid:p.id,type,way:$("#lw").value,note,amt,date:new Date().toLocaleDateString("th-TH")});save(type==="out"?"out":"pop")}
+  if(a==="dell"&&confirm("ลบรายการนี้?")){D.ledger=D.ledger.filter(l=>l.id!==id);save("out")}
+
+  if(!isManager())return;
+  if(a==="setStaffPin"){
+    dialog(`<p>ตั้งรหัสใหม่สำหรับ <b>ผู้ดูแล</b></p><div class="row"><input id="newpin" type="text" value="${esc(staffPin())}" placeholder="รหัสผู้ดูแล"></div>`,()=>{
+      const v=$("#newpin").value.trim();
+      if(!v)return alert("กรุณาใส่รหัส");
+      D.staffPin=v;save("pop");toast("เปลี่ยนรหัสผู้ดูแลแล้ว");
+    });
+    return;
+  }
+  if(a==="pin"&&p){D.pinnedId=D.pinnedId===p.id?"":p.id;save();return}
+  if(a==="unpin"){D.pinnedId="";save();return}
+  if(a==="delqr"&&p?.qr&&confirm("ลบรูป QR ของโปรเจกต์นี้?")){p.qr="";save("out");return}
   if(a==="newp")editProject({id:uid(),kind:"roster",name:"",archived:false,qr:"",funds:[],pay:{}},true);
   if(a==="renamep")renameProject(p);
   if(a==="editp"&&p&&!isPool(p))editProject(p,false);
   if(a==="arch"&&p){p.archived=!p.archived;save()}
-  if(a==="delp"&&p&&confirm("ลบโปรเจกต์ "+p.name+" ?")){if(D.pinnedId===p.id)D.pinnedId="";D.projects=D.projects.filter(o=>o!==p);D.pools=D.pools.filter(x=>x.pid!==p.id);D.ledger=D.ledger.filter(l=>l.pid!==p.id);save()}
-  if(a==="addpool"&&p){
-    const amt=+$("#pa").value,note=$("#pn_note").value.trim()||($("#pt").value==="in"?"ฝากเข้า":"ถอนออก");
-    if(!(amt>0))return alert("ใส่ยอดเงินมากกว่า 0");
-    D.pools.push({id:uid(),pid:p.id,type:$("#pt").value,way:$("#pw").value,note,amt,date:new Date().toLocaleDateString("th-TH")});
-    save();
-  }
-  if(a==="delpool"&&confirm("ลบรายการนี้?")){D.pools=D.pools.filter(x=>x.id!==id);save()}
-  if(a==="adds")dialog('<p>เลขที่ เว้นวรรค ชื่อ</p><textarea id="bulk" rows="6"></textarea>',()=>{$("#bulk").value.split("\n").forEach(l=>{const m=l.trim().match(/^(\d+)[.\s]+(.+)$/);if(m)D.students.push({id:uid(),n:+m[1],name:m[2]})});save()});
-  if(a==="addl"&&p){const amt=+$("#la").value,type=$("#lt").value,note=$("#ln").value.trim()||(type==="out"?"ถอนออก":type==="return"?"คืนเข้ากอง":"ฝากเพิ่ม");if(!(amt>0))return alert("ใส่ยอดเงินมากกว่า 0");D.ledger.push({id:uid(),pid:p.id,type,way:$("#lw").value,note,amt,date:new Date().toLocaleDateString("th-TH")});save()}
-  if(a==="dell"&&confirm("ลบรายการนี้?")){D.ledger=D.ledger.filter(l=>l.id!==id);save()}
-  if(a==="exp"){const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));l.download="backup.json";l.click()}
+  if(a==="delp"&&p&&confirm("ลบโปรเจกต์ "+p.name+" ?")){if(D.pinnedId===p.id)D.pinnedId="";D.projects=D.projects.filter(o=>o!==p);D.pools=D.pools.filter(x=>x.pid!==p.id);D.ledger=D.ledger.filter(l=>l.pid!==p.id);save("out")}
+  if(a==="exp"){const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));l.download="backup.json";l.click();toast("ดาวน์โหลดไฟล์สำรองแล้ว");chime("pop")}
 });
 document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;const el=$("#list");if(el)el.innerHTML=cards()}});
 document.addEventListener("change",async e=>{
   const t=e.target;
   if(t.id==="proj"){cur=t.value;poolFilter="all";return render()}
-  if(!admin||!t.files?.[0])return;
+  if(!isManager()||!t.files?.[0])return;
   if(t.id==="qr"){
     const img=await createImageBitmap(t.files[0]),z=Math.min(1,700/Math.max(img.width,img.height)),c=document.createElement("canvas");
     c.width=img.width*z;c.height=img.height*z;c.getContext("2d").drawImage(img,0,0,c.width,c.height);
