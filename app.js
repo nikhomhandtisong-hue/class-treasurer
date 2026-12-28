@@ -39,7 +39,10 @@ dialog{width:min(94vw,420px);border-radius:16px}dialog input,dialog select{width
 document.body.insertAdjacentHTML("beforeend", '<dialog id="dlg"></dialog>');
 
 const t0 = Date.now();
-$("#app").innerHTML = '<div id="load" style="color:#fff;text-align:center"><h2>🎆 กำลังโหลดข้อมูล</h2><div class="bar"><i></i></div><p id="lt">0 วินาที</p></div>';
+const appEl = $("#app");
+if (appEl) {
+  appEl.innerHTML = '<div id="load" style="color:#fff;text-align:center"><h2>🎆 กำลังโหลดข้อมูล</h2><div class="bar"><i></i></div><p id="lt">0 วินาที</p></div>';
+}
 const timer = setInterval(() => {
   const s = Math.round((Date.now() - t0) / 1000), el = $("#lt"), n = $("#net");
   const msg = s + " วินาที · " + (s < 6 ? "ปกติใช้ไม่กี่วินาที" : s < 15 ? "เน็ตช้า รออีกนิด" : "นานผิดปกติ ลองรีเฟรชหรือเปิดใน Chrome");
@@ -48,14 +51,16 @@ const timer = setInterval(() => {
   if (live) clearInterval(timer);
 }, 1000);
 
-const isPool = p => p.kind === "pool";
-const txs = p => (D.pools || []).filter(x => x.pid === p.id);
-const due = (p, s) => p.funds.reduce((a, f) => {
-  const x = p.pay[s.id]?.[f.id];
+const runHooks = () => hooks.forEach(fn => { try { fn(); } catch (err) { console.error(err); } });
+
+const isPool = p => p?.kind === "pool";
+const txs = p => (D?.pools || []).filter(x => x.pid === p.id);
+const due = (p, s) => (p.funds || []).reduce((a, f) => {
+  const x = p.pay?.[s.id]?.[f.id];
   return a + (x?.x ? 0 : Math.max(0, f.amt - val(x)));
 }, 0);
-const paid = (p, s) => p.funds.reduce((a, f) => a + val(p.pay[s.id]?.[f.id]), 0);
-const state = (p, s) => p.funds.length && !due(p, s) ? "g" : paid(p, s) ? "y" : "r";
+const paid = (p, s) => (p.funds || []).reduce((a, f) => a + val(p.pay?.[s.id]?.[f.id]), 0);
+const state = (p, s) => p.funds?.length && !due(p, s) ? "g" : paid(p, s) ? "y" : "r";
 
 function sum(p) {
   let c = 0, t = 0;
@@ -63,23 +68,26 @@ function sum(p) {
   if (isPool(p)) {
     txs(p).forEach(x => add(x.way, x.type === "in" ? +x.amt : -x.amt));
   } else {
-    p.funds.forEach(f => Object.values(p.pay).forEach(m => {
+    (p.funds || []).forEach(f => Object.values(p.pay || {}).forEach(m => {
       c += m[f.id]?.c || 0;
       t += m[f.id]?.t || 0;
     }));
-    D.ledger.filter(l => l.pid === p.id || (!l.pid && D.projects[0]?.id === p.id))
+    (D.ledger || []).filter(l => l.pid === p.id || (!l.pid && D.projects?.[0]?.id === p.id))
       .forEach(l => add(l.way, l.type === "out" ? -l.amt : +l.amt));
   }
   return { c, t, all: c + t };
 }
 
-const students = () => D.students.slice().sort((a, b) => a.n - b.n);
-const current = () => D.projects.find(p => p.id === pid) || D.projects.find(p => p.id === D.pinnedId) || D.projects.find(p => !p.archived) || D.projects[0];
+const students = () => (D?.students || []).slice().sort((a, b) => a.n - b.n);
+const current = () => {
+  const list = D?.projects || [];
+  return list.find(p => p.id === pid) || list.find(p => p.id === D?.pinnedId) || list.find(p => !p.archived) || list[0];
+};
 
 function card(p, s) {
   const d = due(p, s);
-  return `<div class="pc ${state(p, s)}"><b>${s.n}. ${esc(s.name)}</b> · ${d ? "ค้าง " + d : "🥳 ครบ"}<div class="funds">${p.funds.map(f => {
-    const x = p.pay[s.id]?.[f.id], v = val(x);
+  return `<div class="pc ${state(p, s)}"><b>${s.n}. ${esc(s.name)}</b> · ${d ? "ค้าง " + d : "🥳 ครบ"}<div class="funds">${(p.funds || []).map(f => {
+    const x = p.pay?.[s.id]?.[f.id], v = val(x);
     const ids = `data-p="${esc(p.id)}" data-s="${esc(s.id)}" data-f="${esc(f.id)}"`;
     const [c, t] = x?.x ? ["skip", "🚫 ไม่ต้องจ่าย"]
       : v >= f.amt ? (x?.c && x?.t ? ["ok", "💵📲 ครบ"] : x?.t ? ["bank", "📲 โอน " + v] : ["ok", "💵 สด " + v])
@@ -98,7 +106,7 @@ function history(p) {
 }
 
 function pinned() {
-  const p = D.projects.find(o => o.id === D.pinnedId);
+  const p = (D?.projects || []).find(o => o.id === D.pinnedId);
   if (!p) return "";
   const m = sum(p), last = isPool(p) ? txs(p).slice(-1)[0] : null;
   return `<div class="box pin">📌 ${esc(p.name)}<b>${fm(m.all)} บาท</b>💵 เงินสด ${fm(m.c)} · 📲 ในบัญชี ${fm(m.t)}${last ? `<br><small>ล่าสุด ${esc(last.date)}: ${esc(last.note)} ${last.type === "in" ? "+" : "−"}${fm(last.amt)}</small>` : ""}<br><button data-a="see" data-s="${esc(p.id)}">ดูรายละเอียด</button></div>`;
@@ -119,18 +127,19 @@ function view(p) {
 }
 
 function render() {
-  if (!D) return;
-  const s = D.students.find(o => o.id === me), p = current();
+  const app = $("#app");
+  if (!D || !app) return;
+  const s = (D.students || []).find(o => o.id === me), p = current();
   let h = (live ? "" : '<div class="box" id="net">🔄 กำลังอัปเดตข้อมูล…</div>') +
     `<div class="box">${role === "m" ? "👑 ผู้จัดการ" : role ? "🧝 ผู้ดูแล" : "🙂 ผู้ชม"}
     ${s ? '<button data-a="switch">เปลี่ยนคน</button>' : ""}<button data-a="${role ? "logout" : "admin"}">${role ? "ออกจากระบบ" : "🔑 ผู้ดูแล"}</button></div>` + pinned();
   if (!s && !role) {
-    $("#app").innerHTML = h + '<div class="box"><h2>🥂 คุณคือใคร?</h2><input class="wide" id="name" placeholder="พิมพ์ชื่อหรือเลขที่"><div id="found"></div></div>';
-    hooks.forEach(fn => fn());
+    app.innerHTML = h + '<div class="box"><h2>🥂 คุณคือใคร?</h2><input class="wide" id="name" placeholder="พิมพ์ชื่อหรือเลขที่"><div id="found"></div></div>';
+    runHooks();
     return;
   }
   if (s) {
-    const mine = D.projects.filter(o => !isPool(o) && !o.archived);
+    const mine = (D.projects || []).filter(o => !isPool(o) && !o.archived);
     const total = mine.reduce((a, o) => a + due(o, s), 0);
     h += `<div class="box hero">${esc(s.name)}<b>${total ? "ค้าง " + fm(total) + " บาท" : "🎉 จ่ายครบแล้ว"}</b></div>` +
       mine.map(o => `<b style="color:#fff">🎁 ${esc(o.name)}</b>${card(o, s)}`).join("");
@@ -138,12 +147,12 @@ function render() {
   const qr = p?.qr;
   h += `<details class="box" data-k="qr" ${openTabs.has("qr") ? "open" : ""}><summary>📸 QR พร้อมเพย์</summary>${qr ? `<img src="${esc(qr)}" alt="QR"><a href="${esc(qr)}" download="qr.png">💾 บันทึกรูป</a>` : "ยังไม่มีรูป"}${role === "m" ? '<input type="file" id="qr" accept="image/*">' : ""}</details>
   <details data-k="all" ${openTabs.has("all") || role ? "open" : ""}><summary class="box">👥 ดูของทุกคน / โปรเจกต์อื่น</summary>
-  <select class="wide" id="proj">${D.projects.map(o => `<option value="${esc(o.id)}" ${o === p ? "selected" : ""}>${o.archived ? "📦 " : isPool(o) ? "🏦 " : "📁 "}${esc(o.name)}</option>`).join("")}</select>${view(p)}</details>`;
+  <select class="wide" id="proj">${(D.projects || []).map(o => `<option value="${esc(o.id)}" ${o === p ? "selected" : ""}>${o.archived ? "📦 " : isPool(o) ? "🏦 " : "📁 "}${esc(o.name)}</option>`).join("")}</select>${view(p)}</details>`;
   if (role === "m") {
     h += `<div class="box"><b>⚙️ จัดการ</b><br><button data-a="newp">โปรเจกต์เก็บเงิน</button><button data-a="newpool">สมุดฝาก-ถอน</button><button data-a="newf">เพิ่มกอง</button><button data-a="editf">แก้ยอดกอง</button><button data-a="arch">เก็บ/นำออกจากคลัง</button><button data-a="addstu">เพิ่มชื่อ</button><button data-a="backup">สำรองข้อมูล</button></div>`;
   }
-  $("#app").innerHTML = h;
-  hooks.forEach(fn => fn());
+  app.innerHTML = h;
+  runHooks();
 }
 
 function save() {
@@ -154,10 +163,11 @@ function save() {
 
 function form(title, fields, ok) {
   const d = $("#dlg");
+  if (!d) return;
   d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3>${fields.map(([l, t, v], i) => `<label>${esc(l)}${Array.isArray(t) ? `<select id="i${i}">${t.map(([a, b]) => `<option value="${esc(a)}">${esc(b)}</option>`).join("")}</select>` : `<input id="i${i}" type="${t}" min="0" value="${esc(v ?? "")}" required>`}</label>`).join("")}<button class="main" value="ok">ตกลง</button><button value="no" formnovalidate>ยกเลิก</button></form>`;
   d.returnValue = "";
   d.onclose = () => { if (d.returnValue === "ok") ok(...fields.map((_, i) => $("#i" + i).value.trim())); };
-  d.showModal();
+  if (typeof d.showModal === "function") d.showModal();
 }
 window.appForm = form;
 window.appState = () => ({ D, role, me, render, save, esc, fm, uid });
@@ -165,6 +175,7 @@ window.appState = () => ({ D, role, me, render, save, esc, fm, uid });
 const WAY = ["เก็บเป็น", [["c", "💵 เงินสด"], ["t", "📲 บัญชี"]]];
 
 function report(p) {
+  if (!p) return;
   const m = sum(p);
   let rows, head, w;
   if (isPool(p)) {
@@ -176,12 +187,12 @@ function report(p) {
       return [x.date, x.note, x.type === "in" ? fm(x.amt) : "", x.type === "in" ? "" : fm(x.amt), x.way === "t" ? "บัญชี" : "เงินสด", fm(b)];
     });
   } else {
-    head = ["เลขที่", "ชื่อ-สกุล", ...p.funds.map(f => f.name + " (" + f.amt + ")"), "จ่ายแล้ว", "ค้าง"];
-    w = [60, 250, ...p.funds.map(() => 130), 90, 80];
+    head = ["เลขที่", "ชื่อ-สกุล", ...(p.funds || []).map(f => f.name + " (" + f.amt + ")"), "จ่ายแล้ว", "ค้าง"];
+    w = [60, 250, ...(p.funds || []).map(() => 130), 90, 80];
     rows = students().map(s => [
       s.n, s.name,
-      ...p.funds.map(f => {
-        const x = p.pay[s.id]?.[f.id];
+      ...(p.funds || []).map(f => {
+        const x = p.pay?.[s.id]?.[f.id];
         return x?.x ? "ยกเว้น" : val(x) + (x?.t && x?.c ? " ผสม" : x?.t ? " โอน" : x?.c ? " สด" : "");
       }),
       paid(p, s), due(p, s)
@@ -218,7 +229,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const { a, p: pi, s: si, f: fi } = b.dataset;
-  const p = D && (D.projects.find(o => o.id === pi) || current());
+  const p = D && ((D.projects || []).find(o => o.id === pi) || current());
   if (a === "close") return $("#shot")?.remove();
   if (a === "pick") { me = si; store.set("me", me); return render(); }
   if (a === "switch") { me = ""; store.set("me", ""); return render(); }
@@ -289,20 +300,30 @@ document.addEventListener("change", async e => {
 });
 
 function load(json) {
-  D = JSON.parse(json);
-  D.ledger ??= [];
-  D.pools ??= [];
-  D.projects.forEach(p => { p.funds ??= []; p.pay ??= {}; });
+  try {
+    const parsed = typeof json === "string" ? JSON.parse(json) : json;
+    if (!parsed || typeof parsed !== "object") return;
+    D = parsed;
+    D.students ??= [];
+    D.projects ??= [];
+    D.ledger ??= [];
+    D.pools ??= [];
+    D.projects.forEach(p => { p.funds ??= []; p.pay ??= {}; });
+  } catch (err) {
+    console.error("load error:", err);
+  }
 }
 
 try { const c = store.get("cache"); if (c) { load(c); render(); } } catch {}
 
 ref.onSnapshot({ includeMetadataChanges: true }, s => {
   if (!s.exists || (s.metadata.fromCache && live)) return;
-  load(s.data().json);
-  if (!s.metadata.fromCache) { live = true; store.set("cache", s.data().json); }
-  if (!$("#dlg").open && !(document.activeElement?.id === "name" && document.activeElement.value)) render();
-}, () => { $("#app").innerHTML = '<div class="box">โหลดไม่สำเร็จ ลองรีเฟรช</div>'; });
+  const raw = s.data()?.json;
+  if (!raw) return;
+  load(raw);
+  if (!s.metadata.fromCache) { live = true; store.set("cache", raw); }
+  if (!$("#dlg")?.open && !(document.activeElement?.id === "name" && document.activeElement.value)) render();
+}, () => { if (appEl) appEl.innerHTML = '<div class="box">โหลดไม่สำเร็จ ลองรีเฟรช</div>'; });
 
 auth.onAuthStateChanged(u => {
   role = u?.email === MANAGER ? "m" : u?.email === STAFF ? "s" : "";
