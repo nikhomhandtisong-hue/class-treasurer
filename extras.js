@@ -31,6 +31,14 @@
   fab.textContent = "🚨 แจ้ง";
   document.body.appendChild(fab);
 
+  function leftDaysLabel(expiresAt) {
+    if (!expiresAt) return "";
+    const diff = expiresAt - Date.now();
+    if (diff <= 0) return "หมดอายุแล้ว";
+    const d = Math.ceil(diff / 86400000);
+    return d <= 1 ? "เหลือไม่ถึง 1 วัน" : `เหลืออีก ${d} วัน`;
+  }
+
   function paintWishes() {
     const { role, esc } = window.appState();
     document.querySelectorAll("[data-wishes]").forEach(el => {
@@ -106,8 +114,10 @@
     const { D, me, role, esc, nickOf } = window.appState();
     const meStu = D?.students.find(o => o.id === me);
     const myLabel = meStu ? (nickOf(meStu) || meStu.name) : "เพื่อนในห้อง";
+    const now = Date.now();
 
     const visible = cardList.filter(c => {
+      if (c.expiresAt && now > c.expiresAt) return false;
       if (c.targetType === "user") return role === "m" || c.targetId === me;
       return true;
     });
@@ -118,8 +128,9 @@
       const f = document.createElement("div");
       f.id = "festFloat";
       f.className = `fest-banner fest-float fest-${esc(floatCard.theme || "other")}`;
+      const left = leftDaysLabel(floatCard.expiresAt);
       f.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <b>${esc(floatCard.themeLabel || "✨ การ์ด")}</b>
+        <b>${esc(floatCard.themeLabel || "✨ การ์ด")}${left ? ` · <small>${esc(left)}</small>` : ""}</b>
         <button data-fc-hide="${esc(floatCard.id)}">✖</button>
       </div>
       <div style="margin-top:6px">${esc(floatCard.text)}</div>`;
@@ -132,18 +143,19 @@
       const toText = c.targetType === "all"
         ? `ถึงทุกคน (เปิดอ่าน: ${esc(myLabel)})`
         : `ถึง ${esc(c.targetName || "เฉพาะคน")}`;
+      const left = leftDaysLabel(c.expiresAt);
       const replies = Array.isArray(c.replies) ? c.replies : [];
       return `<div class="fest-banner fest-${esc(c.theme || "other")}">
-        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-          <b>${esc(c.themeLabel || "✨ การ์ด")} · ${toText}</b>
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
+          <b>${esc(c.themeLabel || "✨ การ์ด")} · ${toText}${left ? ` · <span class="badge warn">${esc(left)}</span>` : ""}</b>
           ${role === "m" ? `<button data-fc-del="${esc(c.id)}">ลบ</button>` : ""}
         </div>
         <p style="margin:8px 0">${esc(c.text)}</p>
         <div style="background:#0004;border-radius:12px;padding:8px">
           ${replies.map(r => `<div class="tx" style="border-color:#fff2">💬 <b>${esc(r.from)}</b>: ${esc(r.text)}</div>`).join("") || "<small>ยังไม่มีคนตอบกลับ</small>"}
-          <div data-fc-reply="${esc(c.id)}" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
-            <input style="flex:1;min-width:160px;margin:0" maxlength="160" placeholder="พิมพ์ตอบกลับการ์ดนี้...">
-            <button class="main" style="margin:0" data-fc-send="${esc(c.id)}">ส่งตอบกลับ</button>
+          <div class="fest-reply-box" data-fc-reply="${esc(c.id)}">
+            <input maxlength="160" placeholder="พิมพ์ตอบกลับการ์ดนี้...">
+            <button class="main" data-fc-send="${esc(c.id)}">💬 ตอบกลับ</button>
           </div>
         </div>
       </div>`;
@@ -251,9 +263,12 @@
         ["เทศกาล", THEMES, "newyear"],
         ["รูปแบบการส่ง", [["all", "ระบุทุกคน (โชว์ชื่อคนเปิดอ่าน)"], ["user", "ระบุเจาะจงบางคน"], ["float", "แจ้งเตือนลอยๆ ไม่ระบุตัวตน"]], "all"],
         ["เลือกคน (กรณีระบุเจาะจง)", [["", "- ไม่ระบุ -"], ...D.students.map(s => [s.id, s.n + ". " + s.name])], ""],
+        ["อยู่กี่วัน (0 = ไม่จำกัด)", "number", "7"],
         ["ข้อความอวยพร / ประกาศ", "textarea", ""]
-      ], (theme, targetType, targetId, text) => {
+      ], (theme, targetType, targetId, daysLife, text) => {
         if (!text) return;
+        const d = Math.max(0, Number(daysLife) || 0);
+        const expiresAt = d > 0 ? Date.now() + d * 86400000 : 0;
         const tObj = THEMES.find(x => x[0] === theme) || ["other", "✨ อื่นๆ"];
         const stu = D.students.find(s => s.id === targetId);
         festCards.add({
@@ -263,6 +278,8 @@
           targetId: targetType === "user" ? targetId : "",
           targetName: targetType === "user" ? (stu?.name || "") : "",
           text,
+          daysLife: d,
+          expiresAt,
           replies: [],
           at: Date.now()
         }).catch(() => alert("สร้างการ์ดไม่สำเร็จ เช็ก Rules"));
@@ -361,11 +378,4 @@
     const box = document.createElement("div");
     box.style.cssText = "position:fixed;inset:0;z-index:999;background:#120f33;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center";
     box.innerHTML = `<h2>🎆 เปิดใน Chrome ก่อนนะ</h2>
-      <a href="${link}" style="background:#f7c948;color:#222;padding:16px 28px;border-radius:16px;font-size:1.3rem;font-weight:700;text-decoration:none">👉 เปิดใน Chrome</a>
-      <p>ถ้ากดแล้วไม่ไป ให้กด ⋯ หรือ ⋮ มุมขวาบน<br>แล้วเลือก "เปิดในเบราว์เซอร์ภายนอก"</p>
-      <small style="text-decoration:underline">เปิดไม่ได้ ขอดูในนี้ก่อน</small>`;
-    box.querySelector("small").onclick = () => box.remove();
-    document.body.appendChild(box);
-    if (android) location.href = link;
-  })();
-})();
+      <a href="${link}" styl
