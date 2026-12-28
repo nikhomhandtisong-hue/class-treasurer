@@ -255,6 +255,50 @@ document.addEventListener("change",async e=>{
 render();
 </script>
 </body>
+<style>
+.pc{border:1px solid var(--line);border-left:8px solid #999;border-radius:14px;margin:8px 0;overflow:hidden}
+.pc.g{border-left-color:#22b573}.pc.y{border-left-color:#f2b705}.pc.r{border-left-color:#ef5b7b}
+.ph{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;border:0;border-radius:0;text-align:left;padding:12px 10px}
+.ph small{white-space:nowrap}
+.pb{padding:4px 10px 10px}
+.fl{border-top:1px solid var(--line);padding:8px 0}
+.fl .row{margin:4px 0}
+</style>
+<script>
+let openId="";
+stat=function(p,s){
+  let paid=0,due=0,need=0;
+  p.funds.forEach(f=>{const x=p.pay[s.id]?.[f.id],v=val(x),n=x?.x?0:f.amt;paid+=v;need+=n;due+=Math.max(0,n-v)});
+  return{paid,due,c:!p.funds.length?"r":!need&&!paid?"s":!due?"g":paid?"y":"r"};
+};
+table=function(){
+  const p=project();if(!p)return"ยังไม่มีโปรเจกต์";
+  const k=q.trim();
+  const rows=D.students.slice().sort((a,b)=>a.n-b.n).filter(s=>(!k||(/^\d+$/.test(k)?s.n===+k:s.name.includes(k)))&&(flt==="all"||stat(p,s).c===flt));
+  const head=p.funds.map(f=>`${esc(f.name)}: ${baht(D.students.reduce((a,s)=>a+val(p.pay[s.id]?.[f.id]),0))}`).join(" | ");
+  return`<p>💰 ${head}</p>`+rows.map(s=>{
+    const t=stat(p,s),open=openId===s.id,id=esc(s.id);
+    const label={g:"🥳 ครบ",y:"🐣 ขาด "+t.due,r:"🥺 ขาด "+t.due,s:"➖ ไม่ต้องจ่าย"}[t.c];
+    const body=p.funds.map(f=>{
+      const x=p.pay[s.id]?.[f.id],v=val(x),key=id+"|"+esc(f.id);
+      const state=x?.x?"🚫 ไม่ต้องจ่าย":v>=f.amt?"✅ ครบ":v?"⏳ ขาด "+(f.amt-v):"❌ ยังไม่จ่าย";
+      return`<div class="fl"><b>${esc(f.name)}</b> ${f.amt} บาท · ${state} ${x?.c?"💵":""}${x?.t?"📲":""}
+      ${admin?`<div class="row"><input type="number" inputmode="numeric" min="0" data-amt="${key}" value="${v||""}" placeholder="จ่ายแล้วกี่บาท"><button data-q="full" data-k="${key}">✅ ครบ</button><button data-q="skip" data-k="${key}" class="${x?.x?"on":""}">🚫 ไม่ต้องจ่าย</button></div>`:`<div>จ่ายแล้ว ${v} บาท</div>`}</div>`}).join("");
+    return`<div class="pc ${t.c}"><button class="ph" data-q="open" data-k="${id}"><span>${s.n}. ${esc(s.name)}</span><small>${label} ${open?"▲":"▼"}</small></button>
+    ${open?`<div class="pb">${body}${admin?`<button data-a="student" data-id="${id}">✏️ แก้ชื่อ / แยกสด-โอน</button>`:""}</div>`:""}</div>`}).join("");
+};
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-q]");if(!b)return;
+  const a=b.dataset.q,[sid,fid]=b.dataset.k.split("|");
+  if(a==="open"){openId=openId===sid?"":sid;$("#list").innerHTML=table();return}
+  if(!admin)return;
+  const p=project(),f=p.funds.find(o=>o.id===fid),m=p.pay[sid]??={},r=m[fid]??={c:0,t:0};
+  if(a==="skip")r.x=!r.x;
+  else{r.x=false;if(val(r)<f.amt)setAmount(sid,f,f.amt)}
+  save();
+});
+render();
+</script>
   <style>
 header{background:linear-gradient(120deg,#7c5cff,#ff6fae);color:#fff;border-radius:22px;padding:14px}header button{color:var(--ink)}
 section{border-radius:22px}
