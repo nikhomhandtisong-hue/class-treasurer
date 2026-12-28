@@ -20,59 +20,104 @@ header h1{font-size:2rem;color:#f7c948;text-shadow:0 0 14px #f7c94888}
 <script>
 document.querySelectorAll(".snow").forEach((x,i)=>x.textContent=["🎆","✨","🎉","⭐"][i%4]);
 (()=>{
-  const wishes=firebase.firestore().collection("wishes");
-  let list=[],watch="",shown=false;
-  const today=()=>{const d=new Date();return String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
-  const people=()=>D.students.filter(s=>D.birthdays?.[s.id]===today());
-  function paint(){
-    const el=document.getElementById("wishlist");
-    if(el)el.innerHTML=list.map(w=>`<div class="tx">💌 <b>${esc(w.from)}</b> ถึง ${esc(w.to)}: ${esc(w.text)}${role?` <button data-wd="${esc(w.id)}">ลบ</button>`:""}</div>`).join("")||"ยังไม่มีคำอวยพร เป็นคนแรกเลย!";
+  const wishes=firebase.firestore().collection("wishes"),bdays=firebase.firestore().collection("birthdays");
+  const MONTHS="ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.".split(" ");
+  const days=Array.from({length:31},(_,i)=>[i+1,i+1]),months=MONTHS.map((t,i)=>[i+1,t]);
+  const valid=(m,d)=>+d<=new Date(2024,+m,0).getDate();
+  const opts=a=>a.map(([v,t])=>`<option value="${v}">${t}</option>`).join("");
+  const DEF={top:"",other:"วันนี้วันเกิดของ {name} มาอวยพรกันเถอะ 🎉",mine:"สุขสันต์วันเกิดน้าา {name} 🥳 ขอให้มีความสุขมาก ๆ"};
+  const text=k=>D.bdText?.[k]??DEF[k];
+  const fill=(k,s)=>esc(text(k).replaceAll("{name}",s.name));
+  const near={};let list=[],watch="",shown="";
+  const bkk=n=>new Date(Date.now()+(7+24*n)*3600000);
+  const day=()=>bkk(0).toISOString().slice(0,10);
+  const upcoming=()=>[0,1,2,3].flatMap(n=>(near[n]||[]).map(id=>({n,s:D.students.find(o=>o.id===id)}))).filter(x=>x.s);
+
+  function cards(){
+    document.querySelectorAll("[data-wishes]").forEach(el=>{
+      el.innerHTML=list.filter(w=>w.to===el.dataset.wishes).map(w=>`<div class="tx">💌 <b>${esc(w.from)}</b>: ${esc(w.text)}${role?` <button data-wd="${esc(w.id)}">ลบ</button>`:""}</div>`).join("")||"ยังไม่มีคำอวยพร เป็นคนแรกเลย!";
+    });
+  }
+  function confetti(){
+    for(let i=0;i<30;i++){
+      const x=document.createElement("span");x.className="snow";x.textContent=["🎈","🎉","🎂","🎁"][i%4];
+      x.style.left=Math.random()*95+"vw";x.style.animationDuration=3+Math.random()*3+"s";x.style.animationIterationCount=1;x.style.zIndex=70;
+      document.body.appendChild(x);setTimeout(()=>x.remove(),7000);
+    }
   }
   function open(){
     document.getElementById("bd")?.remove();
-    const b=people();if(!b.length)return;
-    const box=document.createElement("div");
-    box.id="bd";
-    box.style.cssText="position:fixed;inset:0;z-index:50;background:#000c;overflow:auto;padding:16px";
-    box.innerHTML=`<div class="box" style="max-width:480px;margin:auto;text-align:center">
-    <h2>🎂 Happy Birthday 🎉</h2><h3>${b.map(s=>esc(s.name)).join("<br>")}</h3>
-    <select id="wto" class="wide">${b.map(s=>`<option>${esc(s.name)}</option>`).join("")}</select>
-    <input id="wfrom" class="wide" maxlength="40" placeholder="ชื่อคนอวยพร">
-    <input id="wtext" class="wide" maxlength="200" placeholder="คำอวยพร">
-    <button id="wsend" class="main">💌 ส่งคำอวยพร</button><button id="wclose">ปิด</button>
-    <div id="wishlist" style="text-align:left"></div></div>`;
+    const all=upcoming();if(!all.length)return;
+    const box=document.createElement("div");box.id="bd";
+    box.style.cssText="position:fixed;inset:0;z-index:50;background:#000d;overflow:auto;padding:16px";
+    box.innerHTML=`<div class="box" style="max-width:480px;margin:6vh auto;text-align:center">
+    <div style="text-align:right"><button data-bd="close">✖</button></div>
+    <div id="gift"><div style="font-size:6rem">🎁</div><button class="main" data-bd="gift">แตะเปิดของขวัญ</button></div>
+    <div id="inside" style="display:none">${text("top")?`<p><b>📣 ${esc(text("top"))}</b></p>`:""}${all.map(({n,s})=>n?`<p>⏰ อีก ${n} วัน จะถึงวันเกิด <b>${esc(s.name)}</b></p>`
+      :`<h2>🎂 Happy Birthday 🎉</h2><h3>${fill(s.id===me?"mine":"other",s)}</h3>
+      <div data-wishes="${esc(s.name)}" style="text-align:left"></div>
+      ${s.id===me?"":`<div data-form="${esc(s.name)}"><input class="wide" maxlength="40" placeholder="ชื่อคนอวยพร"><input class="wide" maxlength="200" placeholder="เขียนคำอวยพร"><button class="main" data-bd="send">💌 ส่งคำอวยพร</button></div>`}<hr>`).join("")}</div></div>`;
+    document.body.appendChild(box);cards();
+  }
+  function need(){
+    const s=D.students.find(o=>o.id===me);
+    if(role||!s||document.getElementById("need"))return;
+    try{if(localStorage.getItem("bd-"+s.id))return}catch{return}
+    const box=document.createElement("div");box.id="need";
+    box.style.cssText="position:fixed;inset:0;z-index:60;background:#000e;padding:16px;overflow:auto";
+    box.innerHTML=`<div class="box" style="max-width:420px;margin:15vh auto;text-align:center"><h2>🎂 กรอกวันเกิดก่อนนะ</h2><p>${esc(s.name)}</p>
+    <select id="nd">${opts([["","วัน"],...days])}</select><select id="nm">${opts([["","เดือน"],...months])}</select><br>
+    <button class="main">บันทึก</button><br><button id="notme">ไม่ใช่ฉัน เปลี่ยนคน</button></div>`;
     document.body.appendChild(box);
-    box.querySelector("#wclose").onclick=()=>box.remove();
-    box.querySelector("#wsend").onclick=()=>{
-      const from=box.querySelector("#wfrom").value.trim(),text=box.querySelector("#wtext").value.trim(),to=box.querySelector("#wto").value;
-      if(!from||!text)return alert("ใส่ชื่อและคำอวยพรก่อนนะ");
-      wishes.add({day:new Date().getFullYear()+"-"+today(),to,from,text,at:Date.now()})
-        .then(()=>box.querySelector("#wtext").value="").catch(()=>alert("ส่งไม่สำเร็จ เช็ก Rules"));
+    const done=()=>{try{localStorage.setItem("bd-"+s.id,"1")}catch{}box.remove()};
+    box.querySelector("#notme").onclick=()=>{box.remove();me="";store.set("me","");render()};
+    box.querySelector(".main").onclick=()=>{
+      const d=box.querySelector("#nd").value,m=box.querySelector("#nm").value;
+      if(!d||!m||!valid(m,d))return alert("เลือกวันและเดือนให้ถูกต้อง");
+      bdays.doc(s.id).set({m:+m,d:+d}).then(done).catch(e=>{
+        if(e.code==="permission-denied"){alert("ชื่อนี้กรอกไว้แล้ว ถ้าผิดให้บอกผู้ดูแล");done()}
+        else alert("บันทึกไม่สำเร็จ ลองใหม่");
+      });
     };
-    for(let i=0;i<25;i++){
-      const x=document.createElement("span");x.className="snow";x.textContent=["🎈","🎉","🎂","🎁"][i%4];
-      x.style.left=Math.random()*95+"vw";x.style.animationDuration=3+Math.random()*3+"s";x.style.animationIterationCount=1;x.style.zIndex=60;
-      document.body.appendChild(x);setTimeout(()=>x.remove(),7000);
-    }
-    paint();
+  }
+  function start(){
+    watch=day();for(const k in near)delete near[k];
+    [0,1,2,3].forEach(n=>{const t=bkk(n);
+      bdays.where("m","==",t.getUTCMonth()+1).where("d","==",t.getUTCDate()).onSnapshot(s=>{near[n]=s.docs.map(x=>x.id);render()},()=>{near[n]=[];render()});
+    });
+    wishes.where("day","==",watch).onSnapshot(s=>{list=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,c)=>a.at-c.at);cards()},()=>{});
   }
   const old=render;
   render=function(){
     old();
     if(!D)return;
-    const app=document.getElementById("app"),b=people();
-    if(b.length){
-      app.insertAdjacentHTML("afterbegin",`<div class="box hero">🎂 วันนี้วันเกิด ${b.map(s=>esc(s.name)).join(", ")}<br><button data-bd="open">💌 อวยพร</button></div>`);
-      const day=new Date().getFullYear()+"-"+today();
-      if(watch!==day){watch=day;wishes.where("day","==",day).onSnapshot(s=>{list=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,c)=>a.at-c.at);paint()},()=>{})}
-      if(!shown){shown=true;open()}
-    }
-    if(role==="m")app.insertAdjacentHTML("beforeend",'<div class="box"><button data-bd="set">🎂 ตั้งวันเกิดเพื่อน</button></div>');
+    if(watch!==day())start();
+    need();
+    const app=document.getElementById("app"),all=upcoming();
+    if(all.length)app.insertAdjacentHTML("afterbegin",`<div class="box hero">${text("top")?`📣 ${esc(text("top"))}<br>`:""}${all.map(({n,s})=>n?`⏰ อีก ${n} วัน วันเกิด ${esc(s.name)}`:`🎂 ${fill(s.id===me?"mine":"other",s)}`).join("<br>")}<br><button data-bd="open">🎁 เปิดกล่องของขวัญ</button></div>`);
+    if(role)app.insertAdjacentHTML("beforeend",`<div class="box"><button data-bd="set">🎂 ตั้ง/แก้วันเกิด</button><button data-bd="all">📅 วันเกิดทั้งห้อง</button>${role==="m"?'<button data-bd="edit">✏️ แต่งข้อความวันเกิด</button>':""}</div>`);
+    const key=me+"|"+all.map(x=>x.n+x.s.id).join();
+    if(Object.keys(near).length===4&&all.length&&shown!==key){shown=key;open()}
   };
   document.addEventListener("click",e=>{
     const a=e.target.dataset.bd,del=e.target.dataset.wd;
     if(a==="open")open();
-    if(a==="set"&&role==="m")form("ตั้งวันเกิด",[["ชื่อ",D.students.map(s=>[s.id,s.n+". "+s.name])],["วันเกิด (ปีอะไรก็ได้)","date"]],(id,date)=>{(D.birthdays??={})[id]=date.slice(5);save()});
+    if(a==="close")document.getElementById("bd").remove();
+    if(a==="gift"){document.getElementById("gift").remove();document.getElementById("inside").style.display="block";confetti()}
+    if(a==="send"){
+      const f=e.target.closest("[data-form]"),[from,msg]=[...f.querySelectorAll("input")];
+      if(!from.value.trim()||!msg.value.trim())return alert("ใส่ชื่อและคำอวยพรก่อนนะ");
+      wishes.add({day:day(),to:f.dataset.form,from:from.value.trim(),text:msg.value.trim(),at:Date.now()}).then(()=>msg.value="").catch(()=>alert("ส่งไม่สำเร็จ เช็ก Rules"));
+    }
+    if(a==="edit"&&role==="m")form("แต่งข้อความ (ใช้ {name} แทนชื่อ)",[["ประกาศบนสุด (ใส่ - ถ้าไม่ใช้)","text",text("top")||"-"],["ข้อความที่คนอื่นเห็น","text",text("other")],["ข้อความของเจ้าของวันเกิด","text",text("mine")]],(top,other,mine)=>{D.bdText={top:top==="-"?"":top,other,mine};save()});
+    if(a==="set"&&role)form("ตั้งวันเกิด",[["ชื่อ",D.students.map(s=>[s.id,s.n+". "+s.name])],["วัน",days],["เดือน",months]],(id,d,m)=>{
+      if(!valid(m,d))return alert("วันที่ไม่ถูกต้อง");
+      bdays.doc(id).set({m:+m,d:+d}).then(()=>alert("บันทึกแล้ว")).catch(()=>alert("บันทึกไม่สำเร็จ เช็ก Rules"));
+    });
+    if(a==="all"&&role)bdays.get().then(q=>{
+      const got=Object.fromEntries(q.docs.map(x=>[x.id,x.data()]));
+      alert(D.students.slice().sort((x,y)=>x.n-y.n).map(s=>s.n+". "+s.name+" : "+(got[s.id]?got[s.id].d+" "+MONTHS[got[s.id].m-1]:"ยังไม่กรอก")).join("\n"));
+    }).catch(()=>alert("ดูไม่ได้ เช็ก Rules"));
     if(del&&role&&confirm("ลบคำอวยพรนี้?"))wishes.doc(del).delete();
   });
   if(D)render();
