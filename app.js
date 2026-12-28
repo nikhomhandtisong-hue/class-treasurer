@@ -23,6 +23,7 @@ const store = {
 let D = null, live = false, role = "", me = store.get("me"), pid = "", q = "", flt = "all";
 const openTabs = new Set();
 const hooks = [];
+const cloudProfiles = {};
 window.onAppRender = fn => hooks.push(fn);
 
 const PET_AVATARS = [
@@ -32,21 +33,28 @@ const PET_AVATARS = [
   "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="50" fill="#ddd6fe"/><circle cx="50" cy="54" r="28" fill="#a78bfa"/><circle cx="40" cy="50" r="4.5" fill="#111"/><circle cx="60" cy="50" r="4.5" fill="#111"/><path d="M42 64q8 8 16 0" stroke="#111" stroke-width="4" fill="none" stroke-linecap="round"/></svg>')
 ];
 
+function profileOf(id) {
+  return {
+    ...(D?.profiles?.[id] || {}),
+    ...(cloudProfiles[id] || {}),
+    ...(store.get("av_" + id) ? { avatar: store.get("av_" + id) } : {})
+  };
+}
+
 function avatarOf(s) {
-  const custom = D?.profiles?.[s.id]?.avatar;
+  const custom = profileOf(s.id).avatar;
   if (custom) return custom;
   const idx = ((Number(s.n) || 0) + String(s.id).charCodeAt(0)) % PET_AVATARS.length;
   return PET_AVATARS[idx];
 }
 
 function nickOf(s) {
-  return D?.profiles?.[s.id]?.nick || "";
+  return profileOf(s.id).nick || "";
 }
 
 document.head.insertAdjacentHTML("beforeend", `<style>
 .pc{background:var(--card);border-radius:16px;border-left:10px solid var(--red);padding:10px;margin:8px 0}.pc.g{border-color:var(--green)}.pc.y{border-color:var(--gold)}
 .funds{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}.funds button{margin:0;min-height:64px}
-.pin{border-width:5px;background:linear-gradient(135deg,#fffdf5,#fef3c7);box-shadow:0 8px 22px #0003}.pin b{font-size:2.6rem;display:block;color:#b91c1c;text-shadow:0 2px 0 #fde68a;line-height:1.15}
 .tx{border-bottom:1px solid #ddd;padding:6px 0}.in{color:var(--green);font-weight:700}.out{color:var(--red);font-weight:700}
 .on{background:var(--red);color:#fff}
 .bar{height:10px;background:#ffffff44;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;width:40%;background:var(--gold);animation:run 1.2s linear infinite}
@@ -119,8 +127,23 @@ function history(p) {
 function pinned() {
   const p = D.projects.find(o => o.id === D.pinnedId);
   if (!p) return "";
-  const m = sum(p), last = isPool(p) ? txs(p).slice(-1)[0] : null;
-  return `<div class="box pin"><span class="badge warn">📌 ปักหมุด</span> <b>${esc(p.name)}</b><b>${fm(m.all)} บาท</b>💵 เงินสด ${fm(m.c)} · 📲 ในบัญชี ${fm(m.t)}${last ? `<br><small>ล่าสุด ${esc(last.date)}: ${esc(last.note)} ${last.type === "in" ? "+" : "−"}${fm(last.amt)}</small>` : ""}<br><button data-a="see" data-s="${esc(p.id)}">ดูรายละเอียด</button></div>`;
+  const m = sum(p);
+  const target = Number(p.goal || D.pinGoal || 0);
+  const pct = target > 0 ? Math.min(100, Math.round((m.all / target) * 100)) : 0;
+  const label = !target ? "ปักหมุด" : pct >= 100 ? `${pct}% · ครบเป้าแล้ว 🎉` : `${pct}% · ใกล้ครบแล้ว 💪`;
+  return `<div class="pin-card">
+    <div class="pin-top">
+      <b>📌 ${esc(p.name)}</b>
+      <span class="pin-pill">${esc(label)}</span>
+    </div>
+    <div class="pin-amt">${fm(m.all)} บาท</div>
+    <div class="pin-bar"><i style="width:${target > 0 ? pct : 100}%"></i></div>
+    <div class="pin-meta">
+      <span>💵 เงินสด ${fm(m.c)} · 📲 ในบัญชี ${fm(m.t)}</span>
+      ${target > 0 ? `<span>เป้า ${fm(target)} บาท</span>` : ""}
+    </div>
+    <button class="pin-btn" data-a="see" data-s="${esc(p.id)}">ดูรายละเอียด</button>
+  </div>`;
 }
 
 function people(p) {
@@ -131,7 +154,7 @@ function people(p) {
 function view(p) {
   if (!p) return "ยังไม่มีโปรเจกต์";
   const m = sum(p);
-  let h = `<div class="box"><b>${esc(p.name)}</b> · รวม ${fm(m.all)} บาท (สด ${fm(m.c)} / โอน ${fm(m.t)})<br><button class="main" data-a="shot">🖼️ บันทึกรูปรายงาน</button>${role === "m" ? `<button data-a="pin">${D.pinnedId === p.id ? "เลิกปักหมุด" : "📌 ปักหมุด"}</button>` : ""}`;
+  let h = `<div class="box"><b>${esc(p.name)}</b> · รวม ${fm(m.all)} บาท (สด ${fm(m.c)} / โอน ${fm(m.t)})<br><button class="main" data-a="shot">🖼️ บันทึกรูปรายงาน</button>${role === "m" ? `<button data-a="pin">${D.pinnedId === p.id ? "เลิกปักหมุด" : "📌 ปักหมุด"}</button><button data-a="setgoal">🎯 ตั้งเป้า</button>` : ""}`;
   if (isPool(p)) return h + (role ? '<button data-a="pin_in">➕ ฝากเข้า</button><button data-a="pin_out">➖ ถอนออก</button>' : "") + history(p) + "</div>";
   return h + `</div><input class="wide" id="q" placeholder="🔍 ค้นหาเลขที่ ชื่อ หรือชื่อเล่น" value="${esc(q)}">
   <div>${[["all", "ทั้งหมด"], ["g", "🥳 ครบ"], ["y", "🐣 ไม่ครบ"], ["r", "🥺 ยังไม่จ่าย"]].map(([k, t]) => `<button data-a="flt" data-s="${k}" class="${flt === k ? "on" : ""}">${t} ${students().filter(s => k === "all" || state(p, s) === k).length}</button>`).join("")}</div><div id="list">${people(p)}</div>`;
@@ -159,7 +182,7 @@ function profileBox(s) {
     </div>
     <div style="margin-top:8px">
       <label><small>🖼️ เปลี่ยนรูปโปรไฟล์ของฉัน:</small> <input type="file" id="myAvatar" accept="image/*"></label>
-      ${D?.profiles?.[s.id]?.avatar ? '<button data-a="clearAvatar">ลบรูป (กลับไปสุ่มสัตว์/การ์ตูน)</button>' : ""}
+      ${profileOf(s).avatar ? '<button data-a="clearAvatar">ลบรูป (กลับไปสุ่มสัตว์/การ์ตูน)</button>' : ""}
     </div>
   </div>`;
 }
@@ -261,7 +284,7 @@ function report(p) {
   });
 }
 
-document.addEventListener("click", e => {
+document.addEventListener("click", async e => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const { a, p: pi, s: si, f: fi } = b.dataset;
@@ -275,9 +298,12 @@ document.addEventListener("click", e => {
   if (a === "see") { pid = si; openTabs.add("all"); render(); return $("#proj")?.scrollIntoView() || ($("#name") && alert("เลือกชื่อของคุณก่อน แล้วจะดูรายละเอียดได้")); }
   if (a === "shot") return report(p);
   if (a === "clearAvatar" && me) {
-    D.profiles ??= {};
-    D.profiles[me] = { ...(D.profiles[me] || {}), avatar: "" };
-    return save();
+    store.set("av_" + me, "");
+    delete cloudProfiles[me]?.avatar;
+    try {
+      await db.collection("profiles").doc(me).set({ avatar: "", updatedAt: Date.now() }, { merge: true });
+    } catch {}
+    return render();
   }
   if (!role) return;
   if (!live) return alert("รอข้อมูลอัปเดตก่อน");
@@ -304,88 +330,8 @@ document.addEventListener("click", e => {
   if (a === "deltx") { if (confirm("ลบรายการนี้?")) { D.pools = D.pools.filter(x => x.id !== si); save(); } return; }
   if (role !== "m") return;
   if (a === "pin") { D.pinnedId = D.pinnedId === p.id ? "" : p.id; save(); }
+  else if (a === "setgoal") {
+    form("ตั้งเป้ายอดของ " + p.name, [["เป้ายอด (บาท, 0 = ไม่แสดง)", "number", p.goal || 0]], g => { p.goal = Math.max(0, +g || 0); save(); });
+  }
   else if (a === "newp" || a === "newpool") form("ชื่อโปรเจกต์", [["ชื่อ", "text"]], n => { pid = uid(); D.projects.push({ id: pid, name: n, funds: [], pay: {}, ...(a === "newpool" && { kind: "pool" }) }); save(); });
-  else if (a === "newf") { if (!isPool(p)) form("เพิ่มกองใน " + p.name, [["ชื่อกอง", "text"], ["คนละกี่บาท", "number"]], (name, amt) => { p.funds.push({ id: uid(), name, amt: +amt }); save(); }); }
-  else if (a === "editf") { if (p.funds.length) form("แก้ยอดกอง", [["กอง", p.funds.map(f => [f.id, f.name])], ["ยอดใหม่", "number"]], (id, amt) => { p.funds.find(f => f.id === id).amt = +amt; save(); }); }
-  else if (a === "arch") { p.archived = !p.archived; save(); }
-  else if (a === "addstu") form("เพิ่มชื่อ", [["เลขที่", "number"], ["ชื่อ-สกุล", "text"]], (n, name) => { D.students.push({ id: uid(), n: +n, name }); save(); });
-  else if (a === "rename") { const s = D.students.find(o => o.id === si); form("แก้ชื่อ", [["ชื่อ", "text", s.name]], n => { s.name = n; save(); }); }
-  else if (a === "nick") {
-    const s = D.students.find(o => o.id === si);
-    form("ตั้งชื่อเล่น (ล็อกไม่ให้คนทั่วไปแก้เอง)", [["ชื่อเล่น", "text", nickOf(s)]], n => {
-      D.profiles ??= {};
-      D.profiles[s.id] = { ...(D.profiles[s.id] || {}), nick: n };
-      save();
-    });
-  }
-  else if (a === "delstu") { if (confirm("ลบคนนี้?")) { D.students = D.students.filter(o => o.id !== si); save(); } }
-  else if (a === "backup") { const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([JSON.stringify(D)])); l.download = "backup.json"; l.click(); }
-});
-
-document.addEventListener("input", e => {
-  const v = e.target.value.trim();
-  if (e.target.id === "q") { q = v; $("#list").innerHTML = people(current()); }
-  if (e.target.id === "name") {
-    $("#found").innerHTML = (v ? students().filter(s => /^\d+$/.test(v) ? s.n === +v : s.name.includes(v) || nickOf(s).includes(v)).slice(0, 5) : [])
-      .map(s => `<button class="wide main" data-a="pick" data-s="${esc(s.id)}">ใช่ฉันเอง: ${s.n}. ${esc(s.name)}${nickOf(s) ? ` (${esc(nickOf(s))})` : ""}</button>`).join("") || (v ? "ไม่พบชื่อ" : "");
-  }
-});
-
-document.addEventListener("toggle", e => {
-  const k = e.target.dataset?.k;
-  if (k) e.target.open ? openTabs.add(k) : openTabs.delete(k);
-}, true);
-
-async function fileToDataUrl(file, maxSize, quality) {
-  const i = await createImageBitmap(file);
-  const z = Math.min(1, maxSize / Math.max(i.width, i.height));
-  const c = document.createElement("canvas");
-  c.width = i.width * z; c.height = i.height * z;
-  c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", quality);
-}
-
-document.addEventListener("change", async e => {
-  if (e.target.id === "proj") { pid = e.target.value; q = ""; flt = "all"; return render(); }
-  if (e.target.id === "myAvatar" && me && e.target.files[0]) {
-    const url = await fileToDataUrl(e.target.files[0], 220, .82);
-    D.profiles ??= {};
-    D.profiles[me] = { ...(D.profiles[me] || {}), avatar: url };
-    return save();
-  }
-  if (e.target.id !== "qr" || role !== "m" || !e.target.files[0]) return;
-  current().qr = await fileToDataUrl(e.target.files[0], 600, .9);
-  save();
-});
-
-function load(json) {
-  D = JSON.parse(json);
-  D.ledger ??= [];
-  D.pools ??= [];
-  D.profiles ??= {};
-  D.projects.forEach(p => { p.funds ??= []; p.pay ??= {}; });
-}
-
-try { const c = store.get("cache"); if (c) { load(c); render(); } } catch {}
-
-ref.onSnapshot({ includeMetadataChanges: true }, s => {
-  if (!s.exists || (s.metadata.fromCache && live)) return;
-  load(s.data().json);
-  if (!s.metadata.fromCache) { live = true; store.set("cache", s.data().json); }
-  if (!$("#dlg").open && !(document.activeElement?.id === "name" && document.activeElement.value)) render();
-}, () => { $("#app").innerHTML = '<div class="box">โหลดไม่สำเร็จ ลองรีเฟรช</div>'; });
-
-auth.onAuthStateChanged(u => {
-  role = u?.email === MANAGER ? "m" : u?.email === STAFF ? "s" : "";
-  render();
-});
-
-for (let i = 0; i < 18; i++) {
-  const x = document.createElement("span");
-  x.className = "snow";
-  x.textContent = ["🎆", "✨", "🎉", "⭐"][i % 4];
-  x.style.left = Math.random() * 95 + "vw";
-  x.style.animationDuration = 7 + Math.random() * 4 + "s";
-  x.style.animationDelay = Math.random() * 8 + "s";
-  document.body.appendChild(x);
-}
+  else if (a === "newf") { if (!i
