@@ -77,11 +77,15 @@ function poolSum(pid){
   poolTx(pid).forEach(x=>{const v=x.type==="in"?+x.amt:-+x.amt;x.way==="t"?t+=v:c+=v});
   return{c,t,total:c+t};
 }
+function projectLedger(pid){
+  return D.ledger.filter(l=>l.pid===pid||(!l.pid&&D.projects[0]?.id===pid));
+}
 function projectSum(o){
   if(!o)return{c:0,t:0,total:0};
   if(isPool(o))return poolSum(o.id);
   let c=0,t=0;
   o.funds.forEach(f=>{Object.values(o.pay).forEach(m=>{const x=m[f.id];c+=x?.c||0;t+=x?.t||0})});
+  projectLedger(o.id).forEach(l=>{const v=l.type==="out"?-+l.amt:+l.amt;l.way==="t"?t+=v:c+=v});
   return{c,t,total:c+t};
 }
 function stat(p,s){
@@ -133,6 +137,26 @@ function poolView(p){
     ${txs.length?txs.map(x=>`<div class="tx"><div><div><b>${esc(x.note||"รายการ")}</b> · <small>${esc(x.date)}</small></div><small>${x.way==="t"?"📲 โอน":"💵 สด"}</small></div><div class="row" style="margin:0"><span class="${x.type==="in"?"in":"out"}">${x.type==="in"?"+":"−"}${baht(+x.amt)}</span>${admin?`<button data-a="delpool" data-id="${esc(x.id)}">ลบ</button>`:""}</div></div>`).join(""):"<p>ยังไม่มีรายการ</p>"}
   </div>`;
 }
+function rosterLedgerView(p){
+  const items=projectLedger(p.id).slice().reverse();
+  const label=t=>t==="out"?"ถอนออก":t==="return"?"คืนเข้ากอง":"ฝากเพิ่ม";
+  const sign=t=>t==="out"?"−":"+";
+  const cls=t=>t==="out"?"out":"in";
+  return`<div class="box"><b>🧾 ฝาก-ถอน / คืนเงินของโปรเจกต์นี้</b>
+    ${admin?`<div class="row">
+      <select id="lt">
+        <option value="out">➖ ถอนออก</option>
+        <option value="return">↩️ คืนกลับเข้ากอง</option>
+        <option value="in">➕ ฝากเพิ่ม</option>
+      </select>
+      <select id="lw"><option value="c">💵 สด</option><option value="t">📲 โอน</option></select>
+      <input id="ln" placeholder="เหตุผล เช่น เบิกค่าของ / คืนเงินเหลือ">
+      <input id="la" type="number" min="1" placeholder="บาท">
+      <button data-a="addl" class="on">บันทึก</button>
+    </div>`:""}
+    ${items.length?items.map(l=>`<div class="tx"><div><div><b>${esc(l.note)}</b> · <small>${label(l.type)} · ${esc(l.date)}</small></div><small>${l.way==="t"?"📲 โอน":"💵 สด"}</small></div><div class="row" style="margin:0"><span class="${cls(l.type)}">${sign(l.type)}${baht(+l.amt)}</span>${admin?`<button data-a="dell" data-id="${esc(l.id)}">ลบ</button>`:""}</div></div>`).join(""):"<p>ยังไม่มีรายการเบิก-คืนของโปรเจกต์นี้</p>"}
+  </div>`;
+}
 function pinBarHtml(){
   const pinProj=D.projects.find(o=>o.id===D.pinnedId);
   if(!pinProj)return"";
@@ -150,37 +174,24 @@ function pinBarHtml(){
   </div>`;
 }
 function render(){
-  const p=project(),A=admin;let c=0,t=0;
-  D.projects.forEach(o=>{
-    if(isPool(o)){
-      const ps=poolSum(o.id);c+=ps.c;t+=ps.t;
-      return;
-    }
-    o.funds.forEach(f=>{Object.values(o.pay).forEach(m=>{const x=m[f.id];c+=x?.c||0;t+=x?.t||0})});
-  });
-  D.ledger.forEach(l=>{const v=l.type==="in"?l.amt:-l.amt;l.way==="t"?t+=v:c+=v});
+  const p=project(),A=admin;
   const poolMode=!!(p&&isPool(p));
-  const ps=poolMode?poolSum(p.id):null;
-  const heroTotal=poolMode?ps.total:(c+t);
-  const heroCash=poolMode?ps.c:c;
-  const heroBank=poolMode?ps.t:t;
-  const heroTitle=poolMode?("🏦 เงินใน "+esc(p.name)):"👑 เงินคงเหลือทั้งห้อง";
+  const sum=projectSum(p);
+  const heroTitle=poolMode?("🏦 เงินใน "+esc(p.name)):("📁 ยอดใน "+esc(p?.name||"โปรเจกต์"));
   const count=k=>p&&!poolMode?D.students.filter(s=>k==="all"||stat(p,s).c===k).length:0;
   const isPinned=!!(p&&D.pinnedId===p.id);
   $("#app").innerHTML=`<header><h1>🐷 เงินห้องเรียน ✨</h1><button data-a="${A?"lock":"unlock"}">${A?"🔓 ออก":"🔒 เหรัญญิก"}</button></header>
   ${pinBarHtml()}
   <details class="box" id="qrbox" ${qrOpen?"open":""}><summary>📸 QR พร้อมเพย์ (กดเปิด/ปิด)</summary>${p?.qr?`<img src="${esc(p.qr)}" alt="QR"><div class="row" style="justify-content:center"><button type="button" class="btn" data-a="saveqr">💾 บันทึกรูป</button>${A?'<button type="button" data-a="delqr">🗑️ ลบรูป QR</button>':""}</div>`:"<p>ยังไม่มีรูป</p>"}${A&&p?'<p><input type="file" id="qr" accept="image/*"></p>':""}</details>
-  <div class="hero ${poolMode?"pool":""}">${heroTitle}<b>${baht(heroTotal)}</b>💵 สด ${baht(heroCash)} · 📲 โอน ${baht(heroBank)}</div>
+  <div class="hero ${poolMode?"pool":""}">${heroTitle}<b>${baht(sum.total)}</b>💵 สด ${baht(sum.c)} · 📲 โอน ${baht(sum.t)}</div>
   <div class="row"><select id="proj">${D.projects.map(o=>`<option value="${esc(o.id)}" ${o===p?"selected":""}>${o.id===D.pinnedId?"📌 ":(o.archived?"📦 ":(isPool(o)?"🏦 ":"📁 "))}${esc(o.name)}</option>`).join("")}</select>
   ${A?`<button data-a="pin">${isPinned?"📍 เลิกปักหมุด":"📌 ปักหมุด"}</button><button data-a="newp">➕ โปรเจกต์</button><button data-a="renamep">✏️ ชื่อโปรเจกต์</button>${p&&!poolMode?`<button data-a="editp">⚙️ กอง</button>`:""}<button data-a="arch">📦 เก็บ/นำออก</button><button data-a="delp">🗑️</button>`:""}</div>
   ${poolMode?poolView(p):`
   <div class="row">${[["all","🌈 ทั้งหมด"],["g","🥳 ครบ"],["y","🐣 ไม่ครบ"],["r","🥺 ยังไม่จ่าย"]].map(([k,l])=>`<button data-a="flt" data-id="${k}" class="${flt===k?"on":""}">${l} ${count(k)}</button>`).join("")}<input id="q" placeholder="🔍 เลขที่หรือชื่อ" value="${esc(q)}"></div>
   ${A?"<p>แตะช่องกอง: 💵 สด → 📲 โอน → 🚫 ไม่ต้องจ่าย → ❌ ล้าง</p>":""}
   <div class="grid" id="list">${cards()}</div>
-  ${A?'<div class="row"><button data-a="adds">➕ เพิ่มรายชื่อ</button></div>':""}`}
-  <div class="box"><b>🧾 รายรับ-รายจ่าย</b>
-  ${A?'<div class="row"><select id="lt"><option value="out">จ่ายออก/ทอน</option><option value="in">เอาเข้า</option></select><select id="lw"><option value="c">สด</option><option value="t">บัญชี</option></select><input id="ln" placeholder="เหตุผล"><input id="la" type="number" placeholder="บาท"><button data-a="addl" class="on">บันทึก</button></div>':""}
-  ${D.ledger.map(l=>`<div class="row">${esc(l.date)} ${esc(l.note)} <b>${l.type==="in"?"+":"−"}${+l.amt}</b> ${l.way==="t"?"📲":"💵"} ${A?`<button data-a="dell" data-id="${esc(l.id)}">ลบ</button>`:""}</div>`).join("")}</div>
+  ${A?'<div class="row"><button data-a="adds">➕ เพิ่มรายชื่อ</button></div>':""}
+  ${p?rosterLedgerView(p):""}`}
   ${A?'<div class="box">💾 <button data-a="exp">สำรองข้อมูล</button> นำเข้า <input type="file" id="imp" accept=".json"></div>':""}`;
   $("#qrbox").ontoggle=e=>qrOpen=e.target.open;
 }
@@ -261,7 +272,7 @@ document.addEventListener("click",async e=>{
   if(a==="renamep")renameProject(p);
   if(a==="editp"&&p&&!isPool(p))editProject(p,false);
   if(a==="arch"&&p){p.archived=!p.archived;save()}
-  if(a==="delp"&&p&&confirm("ลบโปรเจกต์ "+p.name+" ?")){if(D.pinnedId===p.id)D.pinnedId="";D.projects=D.projects.filter(o=>o!==p);D.pools=D.pools.filter(x=>x.pid!==p.id);save()}
+  if(a==="delp"&&p&&confirm("ลบโปรเจกต์ "+p.name+" ?")){if(D.pinnedId===p.id)D.pinnedId="";D.projects=D.projects.filter(o=>o!==p);D.pools=D.pools.filter(x=>x.pid!==p.id);D.ledger=D.ledger.filter(l=>l.pid!==p.id);save()}
   if(a==="addpool"&&p){
     const amt=+$("#pa").value,note=$("#pn_note").value.trim()||($("#pt").value==="in"?"ฝากเข้า":"ถอนออก");
     if(!(amt>0))return alert("ใส่ยอดเงินมากกว่า 0");
@@ -270,7 +281,7 @@ document.addEventListener("click",async e=>{
   }
   if(a==="delpool"&&confirm("ลบรายการนี้?")){D.pools=D.pools.filter(x=>x.id!==id);save()}
   if(a==="adds")dialog('<p>เลขที่ เว้นวรรค ชื่อ</p><textarea id="bulk" rows="6"></textarea>',()=>{$("#bulk").value.split("\n").forEach(l=>{const m=l.trim().match(/^(\d+)[.\s]+(.+)$/);if(m)D.students.push({id:uid(),n:+m[1],name:m[2]})});save()});
-  if(a==="addl"){const amt=+$("#la").value,note=$("#ln").value.trim();if(!(amt>0)||!note)return alert("ใส่เหตุผลและยอด");D.ledger.push({id:uid(),type:$("#lt").value,way:$("#lw").value,note,amt,date:new Date().toLocaleDateString("th-TH")});save()}
+  if(a==="addl"&&p){const amt=+$("#la").value,type=$("#lt").value,note=$("#ln").value.trim()||(type==="out"?"ถอนออก":type==="return"?"คืนเข้ากอง":"ฝากเพิ่ม");if(!(amt>0))return alert("ใส่ยอดเงินมากกว่า 0");D.ledger.push({id:uid(),pid:p.id,type,way:$("#lw").value,note,amt,date:new Date().toLocaleDateString("th-TH")});save()}
   if(a==="dell"&&confirm("ลบรายการนี้?")){D.ledger=D.ledger.filter(l=>l.id!==id);save()}
   if(a==="exp"){const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));l.download="backup.json";l.click()}
 });
