@@ -3,8 +3,16 @@
   const wishes = db.collection("wishes");
   const bdays = db.collection("birthdays");
   const reports = db.collection("reports");
+  const festCards = db.collection("festCards");
   const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
   const M_FULL = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+  const THEMES = [
+    ["newyear", "🎆 ปีใหม่"],
+    ["valentine", "💘 วาเลนไทน์"],
+    ["halloween", "🎃 ฮาโลวีน"],
+    ["songkran", "💦 สงกรานต์"],
+    ["other", "✨ อื่นๆ"]
+  ];
   const days = Array.from({ length: 31 }, (_, i) => [i + 1, i + 1]);
   const months = MONTHS.map((t, i) => [i + 1, t]);
   const valid = (m, d) => +d <= new Date(2024, +m, 0).getDate();
@@ -12,7 +20,8 @@
   const DEF = { top: "", other: "วันนี้วันเกิดของ {name} มาอวยพรกันเถอะ 🎉", mine: "สุขสันต์วันเกิดน้าา {name} 🥳 ขอให้มีความสุขมาก ๆ" };
 
   const near = {};
-  let wishList = [], reportList = [], watchDay = "", stopReports = null;
+  let wishList = [], reportList = [], cardList = [], watchDay = "", stopReports = null, startedCards = false;
+  const dismissedFloat = new Set();
 
   const bkk = n => new Date(Date.now() + (7 + 24 * n) * 3600000);
   const day = () => bkk(0).toISOString().slice(0, 10);
@@ -93,6 +102,54 @@
     };
   }
 
+  function renderFestCards() {
+    const { D, me, role, esc, nickOf } = window.appState();
+    const meStu = D?.students.find(o => o.id === me);
+    const myLabel = meStu ? (nickOf(meStu) || meStu.name) : "เพื่อนในห้อง";
+
+    const visible = cardList.filter(c => {
+      if (c.targetType === "user") return role === "m" || c.targetId === me;
+      return true;
+    });
+
+    const floatCard = visible.find(c => c.targetType === "float" && !dismissedFloat.has(c.id));
+    document.getElementById("festFloat")?.remove();
+    if (floatCard) {
+      const f = document.createElement("div");
+      f.id = "festFloat";
+      f.className = `fest-banner fest-float fest-${esc(floatCard.theme || "other")}`;
+      f.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <b>${esc(floatCard.themeLabel || "✨ การ์ด")}</b>
+        <button data-fc-hide="${esc(floatCard.id)}">✖</button>
+      </div>
+      <div style="margin-top:6px">${esc(floatCard.text)}</div>`;
+      document.body.appendChild(f);
+    }
+
+    const host = document.getElementById("festHost");
+    if (!host) return;
+    host.innerHTML = visible.filter(c => c.targetType !== "float").map(c => {
+      const toText = c.targetType === "all"
+        ? `ถึงทุกคน (เปิดอ่าน: ${esc(myLabel)})`
+        : `ถึง ${esc(c.targetName || "เฉพาะคน")}`;
+      const replies = Array.isArray(c.replies) ? c.replies : [];
+      return `<div class="fest-banner fest-${esc(c.theme || "other")}">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <b>${esc(c.themeLabel || "✨ การ์ด")} · ${toText}</b>
+          ${role === "m" ? `<button data-fc-del="${esc(c.id)}">ลบ</button>` : ""}
+        </div>
+        <p style="margin:8px 0">${esc(c.text)}</p>
+        <div style="background:#0004;border-radius:12px;padding:8px">
+          ${replies.map(r => `<div class="tx" style="border-color:#fff2">💬 <b>${esc(r.from)}</b>: ${esc(r.text)}</div>`).join("") || "<small>ยังไม่มีคนตอบกลับ</small>"}
+          <div data-fc-reply="${esc(c.id)}" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+            <input style="flex:1;min-width:160px;margin:0" maxlength="160" placeholder="พิมพ์ตอบกลับการ์ดนี้...">
+            <button class="main" style="margin:0" data-fc-send="${esc(c.id)}">ส่งตอบกลับ</button>
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
   function startWatch() {
     watchDay = day();
     for (const k in near) delete near[k];
@@ -107,6 +164,13 @@
       wishList = s.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, c) => a.at - c.at);
       paintWishes();
     }, () => {});
+    if (!startedCards) {
+      startedCards = true;
+      festCards.orderBy("at", "desc").limit(20).onSnapshot(s => {
+        cardList = s.docs.map(x => ({ id: x.id, ...x.data() }));
+        renderFestCards();
+      }, () => {});
+    }
   }
 
   function syncReports(role) {
@@ -143,18 +207,68 @@
     if (all.length) {
       app.insertAdjacentHTML("afterbegin", `<div class="box hero">${text("top") ? `📣 ${esc(text("top"))}<br>` : ""}${all.map(({ n, s }) => n ? `⏰ อีก ${n} วัน วันเกิด ${esc(s.name)}` : `🎂 ${fill(s.id === me ? "mine" : "other", s)}`).join("<br>")}<br><button data-bd="open">🎁 เปิดกล่องของขวัญ</button></div>`);
     }
+
+    app.insertAdjacentHTML("beforeend", `<div class="box" id="festBox">
+      <b>🎪 การ์ดเทศกาล</b>
+      ${role === "m" ? '<button class="main" data-fc="new">✉️ สร้างการ์ดเทศกาล</button>' : ""}
+      <div id="festHost"></div>
+    </div>`);
+
+    const btns = [`<button data-bd="all">📅 วันเกิดทั้งห้อง</button>`];
     if (role) {
-      app.insertAdjacentHTML("beforeend", `<div class="box"><button data-bd="set">🎂 ตั้ง/แก้วันเกิด</button><button data-bd="all">📅 วันเกิดทั้งห้อง</button>${role === "m" ? '<button data-bd="edit">✏️ แต่งข้อความวันเกิด</button>' : ""}</div>`);
+      btns.push(`<button data-bd="set">🎂 ตั้ง/แก้วันเกิด</button>`);
+      if (role === "m") btns.push(`<button data-bd="edit">✏️ แต่งข้อความวันเกิด</button>`);
     } else if (me) {
-      app.insertAdjacentHTML("beforeend", '<div class="box"><button data-bd="mine">✏️ แก้วันเกิดของฉัน</button></div>');
+      btns.push(`<button data-bd="mine">✏️ แก้วันเกิดของฉัน</button>`);
     }
+    app.insertAdjacentHTML("beforeend", `<div class="box">${btns.join("")}</div>`);
     paintReports();
+    renderFestCards();
   });
 
   document.addEventListener("click", async e => {
-    const { D, me, role, esc, save } = window.appState();
+    const { D, me, role, esc, save, nickOf } = window.appState();
     if (!D) return;
     const a = e.target.dataset.bd, del = e.target.dataset.wd, rp = e.target.dataset.rp;
+    const fc = e.target.dataset.fc, fcHide = e.target.dataset.fcHide, fcDel = e.target.dataset.fcDel, fcSend = e.target.dataset.fcSend;
+
+    if (fcHide) { dismissedFloat.add(fcHide); return renderFestCards(); }
+    if (fcDel && role === "m" && confirm("ลบการ์ดนี้?")) return festCards.doc(fcDel).delete();
+    if (fcSend) {
+      const wrap = e.target.closest("[data-fc-reply]");
+      const inp = wrap?.querySelector("input");
+      const txt = inp?.value.trim();
+      if (!txt) return alert("พิมพ์ข้อความตอบกลับก่อนนะ");
+      const s = D.students.find(o => o.id === me);
+      const from = s ? (nickOf(s) || s.name) : (role ? "ผู้ดูแล" : "เพื่อนในห้อง");
+      const reply = { from, text: txt, at: Date.now() };
+      return festCards.doc(fcSend).update({
+        replies: firebase.firestore.FieldValue.arrayUnion(reply)
+      }).then(() => { inp.value = ""; }).catch(() => alert("ส่งตอบกลับไม่สำเร็จ เช็ก Rules"));
+    }
+    if (fc === "new" && role === "m") {
+      return window.appForm("สร้างการ์ดเทศกาล (ผู้จัดการ)", [
+        ["เทศกาล", THEMES, "newyear"],
+        ["รูปแบบการส่ง", [["all", "ระบุทุกคน (โชว์ชื่อคนเปิดอ่าน)"], ["user", "ระบุเจาะจงบางคน"], ["float", "แจ้งเตือนลอยๆ ไม่ระบุตัวตน"]], "all"],
+        ["เลือกคน (กรณีระบุเจาะจง)", [["", "- ไม่ระบุ -"], ...D.students.map(s => [s.id, s.n + ". " + s.name])], ""],
+        ["ข้อความอวยพร / ประกาศ", "textarea", ""]
+      ], (theme, targetType, targetId, text) => {
+        if (!text) return;
+        const tObj = THEMES.find(x => x[0] === theme) || ["other", "✨ อื่นๆ"];
+        const stu = D.students.find(s => s.id === targetId);
+        festCards.add({
+          theme,
+          themeLabel: tObj[1],
+          targetType,
+          targetId: targetType === "user" ? targetId : "",
+          targetName: targetType === "user" ? (stu?.name || "") : "",
+          text,
+          replies: [],
+          at: Date.now()
+        }).catch(() => alert("สร้างการ์ดไม่สำเร็จ เช็ก Rules"));
+      });
+    }
+
     if (a === "open") openGift();
     if (a === "close") document.getElementById("bd")?.remove();
     if (a === "gift") {
@@ -193,11 +307,11 @@
         bdays.doc(me).set({ m: +m, d: +d }).then(() => alert("แก้วันเกิดแล้ว 🎉")).catch(() => alert("บันทึกไม่สำเร็จ เช็ก Rules"));
       });
     }
-    if (a === "all" && role) {
+    if (a === "all") {
       let q;
       try { q = await bdays.get(); } catch { return alert("ดูไม่ได้ เช็ก Rules"); }
       const got = Object.fromEntries(q.docs.map(x => [x.id, x.data()]));
-      const row = (s, d) => `<div style="display:flex;gap:10px;align-items:center;background:#f3edff;border-radius:12px;padding:8px;margin:6px 0;text-align:left"><b style="background:#6d35d4;color:#fff;border-radius:10px;min-width:44px;text-align:center;padding:4px">${d}</b><span>${s.n}. ${esc(s.name)}</span></div>`;
+      const row = (s, d) => `<div style="display:flex;gap:10px;align-items:center;background:#f3edff;border-radius:12px;padding:8px;margin:6px 0;text-align:left"><b style="background:#6d35d4;color:#fff;border-radius:10px;min-width:44px;text-align:center;padding:4px">${d}</b><img class="avatar" style="width:36px;height:36px" src="${esc(window.appState().avatarOf(s))}" alt=""><span>${s.n}. ${esc(s.name)}</span></div>`;
       const groups = M_FULL.map((name, i) => {
         const list = D.students.filter(s => got[s.id]?.m === i + 1).sort((x, y) => got[x.id].d - got[y.id].d);
         return list.length ? `<h3>🎈 ${name}</h3>${list.map(s => row(s, got[s.id].d)).join("")}` : "";
@@ -205,7 +319,7 @@
       const none = D.students.filter(s => !got[s.id]).sort((x, y) => x.n - y.n);
       const box = document.createElement("div");
       box.style.cssText = "position:fixed;inset:0;z-index:55;background:#000c;overflow:auto;padding:14px";
-      box.innerHTML = `<div class="box" style="max-width:480px;margin:auto;text-align:center"><div style="text-align:right"><button>✖</button></div><h2>🎂 วันเกิดเพื่อนในห้อง</h2><p>กรอกแล้ว ${D.students.length - none.length}/${D.students.length} คน</p>${groups}<details><summary>⏳ ยังไม่กรอก ${none.length} คน</summary>${none.map(s => row(s, "–")).join("")}</details></div>`;
+      box.innerHTML = `<div class="box" style="max-width:480px;margin:auto;text-align:center"><div style="text-align:right"><button>✖</button></div><h2>🎂 วันเกิดเพื่อนในห้อง</h2><p>กรอกแล้ว ${D.students.length - none.length}/${D.students.length} คน</p>${groups}<details open><summary>⏳ ยังไม่กรอก ${none.length} คน</summary>${none.map(s => row(s, "–")).join("")}</details></div>`;
       box.querySelector("button").onclick = () => box.remove();
       document.body.appendChild(box);
     }
