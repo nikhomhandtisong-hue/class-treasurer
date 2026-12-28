@@ -21,6 +21,23 @@ img{display:block;max-width:240px;width:100%;margin:8px auto}
 .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.82rem;font-weight:700}
 .badge.ok{background:#dcfce7;color:#14532d}.badge.warn{background:#fef3c7;color:#78350f}.badge.due{background:#fee2e2;color:#991b1b}
 
+.pin-card{
+  background:linear-gradient(155deg,#2a1659,#3b1f7a 55%,#1f1244);
+  color:#fff;
+  border:3px solid var(--gold);
+  border-radius:22px;
+  padding:14px;
+  margin:10px 0;
+  box-shadow:0 10px 26px #0006;
+}
+.pin-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pin-pill{background:#ffffff1f;border:1px solid #f5c45188;color:#fde68a;padding:4px 12px;border-radius:999px;font-weight:700;font-size:.9rem}
+.pin-amt{font-size:2.4rem;font-weight:800;color:#facc15;margin:8px 0 6px;line-height:1.1}
+.pin-bar{height:12px;background:#ffffff24;border-radius:999px;overflow:hidden;margin:8px 0}
+.pin-bar>i{display:block;height:100%;background:linear-gradient(90deg,#facc15,#22c55e);border-radius:999px}
+.pin-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.92rem;color:#f3e8ff}
+.pin-btn{background:#fff;color:#1f1244;font-weight:700;border:none;border-radius:999px;padding:8px 16px;margin-top:10px;cursor:pointer}
+
 .fest-banner{position:relative;overflow:hidden;border-radius:20px;padding:14px;margin:10px 0;color:#fff;border:3px solid #fff6;box-shadow:0 10px 26px #0005}
 .fest-newyear{background:linear-gradient(135deg,#1b1464,#7a1cac,#f7c948)}
 .fest-valentine{background:linear-gradient(135deg,#881337,#e11d48,#fda4af)}
@@ -28,4 +45,7 @@ img{display:block;max-width:240px;width:100%;margin:8px auto}
 .fest-songkran{background:linear-gradient(135deg,#0369a1,#06b6d4,#fde047)}
 .fest-other{background:linear-gradient(135deg,#14532d,#0d9488,#a7f3d0)}
 .fest-float{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:65;max-width:min(92vw,460px);width:100%;animation:popIn .35s ease}
+.fest-reply-box{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.fest-reply-box input{flex:1;min-width:160px;margin:0;background:#fff;color:#1f1244}
+.fest-reply-box button{margin:0}
 @keyframes popIn{from{opacity:0;transform:translate(-50%,-14px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
