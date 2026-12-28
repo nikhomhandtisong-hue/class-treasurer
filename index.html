@@ -24,8 +24,14 @@ button,input,select,textarea,.btn{font:inherit;color:var(--ink);background:var(-
 img{display:block;max-width:260px;width:100%;margin:8px auto;background:#fff}
 dialog{background:var(--card);color:var(--ink);border:0;border-radius:18px;width:min(94vw,440px)}
 dialog input{width:110px;flex:1}
+#loading{position:fixed;inset:0;z-index:99;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center}
+#loading div{font-size:3rem;animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#warn{background:#ffcc33;color:#222;padding:12px;text-align:center}
+#warn a{color:#222;font-weight:700}
 </style></head><body>
-<main id="app">⏳ กำลังโหลด…</main>
+<div id="loading"><div>⏳</div><p id="loadtext">กำลังโหลดข้อมูล…</p></div>
+<main id="app"></main>
 <dialog id="dlg"></dialog>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -38,7 +44,9 @@ const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const baht=n=>n.toLocaleString("th-TH")+" บาท",val=x=>(x?.c||0)+(x?.t||0);
 let D={students:[],projects:[],ledger:[]},admin=false,ready=false,cur="",q="",flt="all",qrOpen=false;
-ref.onSnapshot(s=>{if(s.exists){D=JSON.parse(s.data().json);ready=true}render()},e=>alert("โหลดไม่ได้: "+e.message));
+const slow=setTimeout(()=>{const t=$("#loadtext");if(t)t.textContent="โหลดนานผิดปกติ เช็กเน็ตแล้วรีเฟรช"},10000);
+ref.onSnapshot(s=>{if(s.exists){D=JSON.parse(s.data().json);ready=true}clearTimeout(slow);$("#loading")?.remove();render()},
+  ()=>{const t=$("#loadtext");if(t)t.textContent="โหลดไม่สำเร็จ ลองรีเฟรช"});
 auth.onAuthStateChanged(u=>{admin=!!u&&u.email===EMAIL;render()});
 const project=()=>D.projects.find(p=>p.id===cur)||D.projects.find(p=>!p.archived)||D.projects[0];
 function stat(p,s){
@@ -105,7 +113,13 @@ function editProject(p){
     if(!D.projects.includes(p))D.projects.push(p);cur=p.id;save()});
   $("#af").onclick=()=>$("#fs").insertAdjacentHTML("beforeend",line({id:uid(),name:"กองใหม่",amt:0}));
 }
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
+  const img=e.target.closest('a[download="qr.png"]');
+  if(img){
+    e.preventDefault();
+    const blob=await(await fetch(img.href)).blob(),l=document.createElement("a");
+    l.href=URL.createObjectURL(blob);l.download="qr.png";document.body.appendChild(l);l.click();l.remove();return;
+  }
   const b=e.target.closest("[data-a]");if(!b)return;
   const a=b.dataset.a,id=b.dataset.id,p=project();
   if(a==="flt"){flt=id;return render()}
@@ -143,5 +157,15 @@ document.addEventListener("change",async e=>{
     qrOpen=true;save()}
   if(t.id==="imp"){try{const n=JSON.parse(await t.files[0].text());if(!n.students||!n.projects||!n.ledger)throw 0;if(confirm("แทนที่ข้อมูลทั้งหมด?")){D=n;save()}}catch(err){alert("ไฟล์ไม่ถูกต้อง")}}
 });
-render();
+
+(()=>{
+  const ua=navigator.userAgent,url=location.host+location.pathname,android=/Android/i.test(ua);
+  const inApp=/FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok|musical_ly|; wv\)/i.test(ua);
+  const isChrome=!inApp&&/Chrome\/|CriOS/.test(ua)&&!/SamsungBrowser|EdgA|OPR|MiuiBrowser|HeyTap|VivoBrowser/i.test(ua);
+  if(isChrome)return;
+  const intent="intent://"+url+"#Intent;scheme=https;package=com.android.chrome;end";
+  const link=android?intent:/iPhone|iPad/i.test(ua)?"googlechromes://"+url:location.href;
+  document.body.insertAdjacentHTML("afterbegin",`<div id="warn"><b>เปิดใน Chrome เพื่อใช้งานได้ดีที่สุด</b><br><a href="${link}">👉 เปิดใน Chrome</a><br><small>ถ้าไม่ไป กด ⋮ หรือ ⋯ แล้วเลือก "เปิดในเบราว์เซอร์"</small></div>`);
+  if(android&&inApp&&!sessionStorage.getItem("tried")){sessionStorage.setItem("tried","1");location.href=intent}
+})();
 </script></body></html>
