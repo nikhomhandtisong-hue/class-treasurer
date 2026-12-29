@@ -35,6 +35,8 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @keyframes run{from{margin-left:-40%}to{margin-left:100%}}
 #shot{position:fixed;inset:0;background:#000d;z-index:20;overflow:auto;padding:12px;text-align:center}#shot img{max-width:100%}
 dialog{width:min(94vw,420px);border-radius:16px}dialog input,dialog select{width:100%}
+.hero div{opacity:.95;line-height:1.45}
+.owed-pill{display:inline-block;margin-top:4px;font-size:.88rem;font-weight:600}
 </style>`);
 document.body.insertAdjacentHTML("beforeend", '<dialog id="dlg"></dialog>');
 
@@ -56,6 +58,11 @@ const due = (p, s) => p.funds.reduce((a, f) => {
 }, 0);
 const paid = (p, s) => p.funds.reduce((a, f) => a + val(p.pay[s.id]?.[f.id]), 0);
 const state = (p, s) => p.funds.length && !due(p, s) ? "g" : paid(p, s) ? "y" : "r";
+const owedList = (p, s) => (p.funds || []).map(f => {
+  const x = p.pay[s.id]?.[f.id];
+  const rem = x?.x ? 0 : Math.max(0, f.amt - val(x));
+  return rem ? `${f.name} ขาด ${fm(rem)}` : "";
+}).filter(Boolean);
 
 function sum(p) {
   let c = 0, t = 0;
@@ -77,8 +84,11 @@ const students = () => D.students.slice().sort((a, b) => a.n - b.n);
 const current = () => D.projects.find(p => p.id === pid) || D.projects.find(p => p.id === D.pinnedId) || D.projects.find(p => !p.archived) || D.projects[0];
 
 function card(p, s) {
-  const d = due(p, s);
-  return `<div class="pc ${state(p, s)}"><b>${s.n}. ${esc(s.name)}</b> · ${d ? "ค้าง " + d : "🥳 ครบ"}<div class="funds">${p.funds.map(f => {
+  const d = due(p, s), miss = owedList(p, s);
+  const statusText = d
+    ? `⚠️ ค้าง ${fm(d)} บาท (${esc(miss.join(", "))})`
+    : "🥳 จ่ายครบแล้ว";
+  return `<div class="pc ${state(p, s)}"><b>${s.n}. ${esc(s.name)}</b> · <span class="owed-pill">${statusText}</span><div class="funds">${p.funds.map(f => {
     const x = p.pay[s.id]?.[f.id], v = val(x);
     const ids = `data-p="${esc(p.id)}" data-s="${esc(s.id)}" data-f="${esc(f.id)}"`;
     const [c, t] = x?.x ? ["skip", "🚫 ไม่ต้องจ่าย"]
@@ -132,7 +142,9 @@ function render() {
   if (s) {
     const mine = D.projects.filter(o => !isPool(o) && !o.archived);
     const total = mine.reduce((a, o) => a + due(o, s), 0);
-    h += `<div class="box hero">${esc(s.name)}<b>${total ? "ค้าง " + fm(total) + " บาท" : "🎉 จ่ายครบแล้ว"}</b></div>` +
+    const lines = mine.flatMap(o => owedList(o, s).map(t => `${o.name}: ${t}`));
+    h += `<div class="box hero">${esc(s.name)}<b>${total ? "ค้าง " + fm(total) + " บาท" : "🎉 จ่ายครบแล้ว"}</b>` +
+      `<div style="margin-top:6px;font-size:.92rem">${lines.length ? "⚠️ ติด: " + esc(lines.join(" · ")) : "✅ ไม่มีค้างจ่ายในโปรเจกต์ที่เปิดอยู่"}</div></div>` +
       mine.map(o => `<b style="color:#fff">🎁 ${esc(o.name)}</b>${card(o, s)}`).join("");
   }
   const qr = p?.qr;
