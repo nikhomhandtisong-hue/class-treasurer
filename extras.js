@@ -3,7 +3,7 @@ const fs=firebase.firestore(),profiles=fs.collection("profiles"),reports=fs.coll
 const PETS="🐱 🐶 🐰 🐻 🐼 🦊 🐯 🐨 🐸 🐵 🐧 🐥 🦄 🐹 🐮 🐷".split(" ");
 const COLORS=["#ffd6e7","#d6ecff","#dcf8d6","#fff0c2","#eadcff","#ffdfcc"];
 const THEMES={newyear:["🎆 ปีใหม่","#4527a0","#ad1457"],love:["💘 วาเลนไทน์","#ad1457","#ff6f91"],song:["💦 สงกรานต์","#0277bd","#00a896"],money:["💰 ทวงเงิน","#e65100","#c62828"],news:["📣 ประกาศ","#1e3a8a","#2563eb"]};
-let prof={},count=1,reps=[],stop=null,purged=false;
+let prof={},here=[],showOn=false,reps=[],stop=null,purged=false;
 
 document.head.insertAdjacentHTML("beforeend",`<style>
 header,.snow{display:none!important}
@@ -49,7 +49,10 @@ pinned=function(){
 
 function paint(){
   const app=document.getElementById("app");if(!D)return;
-  let top=`<div class="live">🟢 ออนไลน์ตอนนี้ ${count} คน</div>`;
+  let top=`<button class="wide" data-x="online">🟢 ออนไลน์ตอนนี้ ${here.length||1} คน ${showOn?"▲":"▼"}</button>`;
+  if(showOn)top+=`<div class="box">${here.map(u=>{
+    const s=D.students.find(o=>o.id===u.sid),name=s?(prof[s.id]?.nick||s.name):"ยังไม่ได้เลือกชื่อ";
+    return`<div class="tx">${s?avatar(s.id):"👤 "}<b>${esc(name)}</b> <small>${u.role==="m"?"👑 ผู้จัดการ":u.role==="s"?"🧝 ผู้ดูแล":"🙂 ผู้ชม"}${u.cid===cid?" (คุณ)":""}</small></div>`}).join("")||"กำลังเชื่อมต่อ…"}</div>`;
   const n=D.card;
   if(n?.text){const t=THEMES[n.theme]||THEMES.news;top+=`<div class="note" style="background:linear-gradient(135deg,${t[1]},${t[2]})"><small>${t[0]}</small><br>${esc(n.text)}</div>`}
   if(role&&reps.length)top+=`<details class="box" open><summary>🔴 แจ้งปัญหา ${reps.length} เรื่อง</summary>${reps.map(r=>`<div class="tx"><b>${esc(r.from)}</b>: ${esc(r.text)} <button data-x="done" data-id="${esc(r.id)}">✅ แก้แล้ว</button></div>`).join("")}</details>`;
@@ -86,6 +89,7 @@ file.onchange=async()=>{
 };
 document.addEventListener("click",e=>{
   const a=e.target.dataset.x;if(!a)return;
+  if(a==="online"){showOn=!showOn;render()}
   if(a==="photo")file.click();
   if(a==="pet")setProfile({img:PETS[Math.random()*PETS.length|0]});
   if(a==="nick")form("ตั้งชื่อเล่น",[["ชื่อเล่น","text",prof[me]?.nick||""]],n=>setProfile({nick:n.slice(0,20)}));
@@ -109,22 +113,36 @@ window.onAppRender(()=>{
     purged=true;delete D.staffPin;delete D.birthdays;delete D.bdText;delete D.presence;setTimeout(save,0);
   }
   paint();
+  if(sent!==me+"|"+role)beat();
 });
 
 const redraw=()=>{if(!document.getElementById("dlg")?.open&&!["q","name"].includes(document.activeElement?.id))render()};
 profiles.onSnapshot(q=>{prof={};q.docs.forEach(x=>prof[x.id]=x.data());redraw()},()=>{});
 let cid="";try{cid=localStorage.getItem("cid")||Math.random().toString(36).slice(2,10);localStorage.setItem("cid",cid)}catch{cid=Math.random().toString(36).slice(2,10)}
-async function beat(){
+let docs=[],skew=0,sentAt=0,sent=null,sig="";
+function beat(){
   if(document.hidden)return;
-  try{
-    await online.doc(cid).set({at:firebase.firestore.FieldValue.serverTimestamp()});
-    const q=await online.where("at",">",new Date(Date.now()-100000)).get();
-    const n=Math.max(1,q.size);if(n!==count){count=n;redraw()}
-  }catch{}
+  sent=me+"|"+role;sentAt=Date.now();
+  online.doc(cid).set({at:firebase.firestore.FieldValue.serverTimestamp(),sid:me||"",role:role||"v"}).catch(()=>{});
 }
-beat();setInterval(beat,45000);
-document.addEventListener("visibilitychange",beat);
-
+function refresh(){
+  const now=Date.now()+skew,rank={m:0,s:1,v:2},seen=new Set();
+  here=docs.filter(u=>now-u.at<60000).sort((a,b)=>rank[a.role||"v"]-rank[b.role||"v"])
+    .filter(u=>{const k=u.sid||u.cid;if(seen.has(k))return false;seen.add(k);return true});
+  const next=here.map(u=>u.sid+u.role+u.cid).join();
+  if(next!==sig){sig=next;redraw()}
+}
+online.where("at",">",new Date(Date.now()-600000)).onSnapshot(q=>{
+  docs=q.docs.map(x=>{const d=x.data({serverTimestamps:"estimate"});
+    if(x.id===cid&&!x.metadata.hasPendingWrites&&sentAt)skew=d.at.toMillis()-sentAt;
+    return{cid:x.id,sid:d.sid||"",role:d.role||"v",at:d.at.toMillis()}});
+  refresh();
+},()=>{});
+const leave=()=>online.doc(cid).delete().catch(()=>{});
+beat();setInterval(beat,20000);setInterval(refresh,5000);
+document.addEventListener("visibilitychange",()=>document.hidden?leave():beat());
+addEventListener("pagehide",leave);
+addEventListener("pageshow",beat);
 if(/FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent)){
   const url=location.host+location.pathname;
   const link=/Android/i.test(navigator.userAgent)?"intent://"+url+"#Intent;scheme=https;package=com.android.chrome;end":"googlechromes://"+url;
