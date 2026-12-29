@@ -119,5 +119,66 @@ if(/FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok|musical_ly|; wv\)/i.test(
   const link=/Android/i.test(navigator.userAgent)?"intent://"+url+"#Intent;scheme=https;package=com.android.chrome;end":"googlechromes://"+url;
   document.body.insertAdjacentHTML("afterbegin",`<a href="${link}" style="display:block;background:#ffd54a;color:#222;padding:8px;text-align:center;font-weight:700">👉 เปิดใน Chrome</a>`);
 }
+const inApp=/FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent);
+function needChrome(){
+  const url=location.host+location.pathname;
+  const link=/Android/i.test(navigator.userAgent)?"intent://"+url+"#Intent;scheme=https;package=com.android.chrome;end":"googlechromes://"+url;
+  const box=document.createElement("div");
+  box.style.cssText="position:fixed;inset:0;z-index:999;background:#100c26f5;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center";
+  box.innerHTML=`<h2>📥 บันทึกรูปต้องเปิดใน Chrome</h2><a href="${link}" style="background:#ffd54a;color:#222;padding:16px 28px;border-radius:16px;font-size:1.3rem;font-weight:800;text-decoration:none">👉 เปิดใน Chrome</a><button>📋 คัดลอกลิงก์</button><p>ถ้ากดแล้วไม่ไป ให้กด ⋯ มุมขวาบน<br>แล้วเลือกเปิดในเบราว์เซอร์ภายนอก</p><small>แตะตรงนี้เพื่อปิด</small>`;
+  box.querySelector("button").onclick=()=>navigator.clipboard.writeText("https://"+url).then(()=>alert("คัดลอกแล้ว นำไปวางใน Chrome")).catch(()=>prompt("ก๊อปลิงก์นี้","https://"+url));
+  box.querySelector("small").onclick=()=>box.remove();
+  document.body.appendChild(box);
+}
+if(inApp)document.addEventListener("click",e=>{
+  if(e.target.closest("a[download]")){e.preventDefault();e.stopPropagation();needChrome()}
+},true);
+
+report=function(p){
+  if(inApp)return needChrome();
+  let col={g:"#c8f2d4",y:"#ffefb0",r:"#ffc9cf"};
+  try{Object.assign(col,JSON.parse(localStorage.getItem("repcol")||"{}"))}catch{}
+  const m=sum(p),pool=isPool(p);let head,w,rows,foot,note="";
+  if(pool){
+    let b=0,i=0,o=0;head=["วันที่","มาจาก / ไปไหน","เข้า","ออก","เก็บเป็น","คงเหลือ"];w=[100,300,90,90,90,100];
+    rows=txs(p).map(x=>{const inn=x.type==="in";inn?i+=+x.amt:o+=+x.amt;b+=inn?+x.amt:-x.amt;return{k:inn?"g":"r",c:[x.date,x.note,inn?fm(x.amt):"",inn?"":fm(x.amt),x.way==="t"?"บัญชี":"เงินสด",fm(b)]}});
+    foot=["","รวม",fm(i),fm(o),"",fm(b)];
+  }else{
+    head=["เลขที่","ชื่อ-สกุล",...p.funds.map(f=>f.name+" ("+f.amt+")"),"จ่ายแล้ว","ค้าง"];w=[60,250,...p.funds.map(()=>150),90,80];
+    let tp=0,td=0;const n={g:0,y:0,r:0};
+    rows=students().map(s=>{const k=state(p,s),a=paid(p,s),d=due(p,s);tp+=a;td+=d;n[k]++;
+      return{k,c:[s.n,s.name,...p.funds.map(f=>{const x=p.pay[s.id]?.[f.id];return x?.x?"ยกเว้น":val(x)+(x?.t&&x?.c?" ผสม":x?.t?" โอน":x?.c?" สด":"")}),a,d]}});
+    foot=["","รวมทั้งห้อง",...p.funds.map(f=>fm(students().reduce((a,s)=>a+val(p.pay[s.id]?.[f.id]),0))),fm(tp),fm(td)];
+    note=`จ่ายครบ ${n.g} คน · ไม่ครบ ${n.y} คน · ยังไม่จ่าย ${n.r} คน · ค้างรวม ${fm(td)} บาท`;
+  }
+  const c=document.createElement("canvas"),W=w.reduce((a,b)=>a+b,40),H=rows.length*30+300;
+  const box=document.createElement("div");box.id="shot";
+  box.innerHTML=`<button data-a="close">✖ ปิด</button><button data-r="save">💾 บันทึกรูป</button><button data-r="share">📤 แชร์</button>
+  <div style="color:#fff;margin:8px">${[["g","จ่ายครบ / เข้า"],["y","ไม่ครบ"],["r","ยังไม่จ่าย / ออก"]].map(([k,t])=>`<label style="margin:6px;display:inline-block">${t} <input type="color" data-k="${k}" value="${esc(col[k])}" style="width:48px;height:36px;padding:2px;vertical-align:middle"></label>`).join("")}</div><img alt="รายงาน">`;
+  function draw(){
+    c.width=W;c.height=H;const g=c.getContext("2d");
+    const line=(t,y,f="16px sans-serif",color="#222")=>{g.font=f;g.fillStyle=color;g.fillText(t,20,y,W-40)};
+    g.fillStyle="#fff";g.fillRect(0,0,W,H);
+    line("รายงาน: "+p.name,38,"bold 24px sans-serif","#14532d");line("ณ "+new Date().toLocaleString("th-TH"),64);
+    line(`เก็บได้คงเหลือ ${fm(m.all)} บาท (เงินสด ${fm(m.c)} / บัญชี ${fm(m.t)})`,90,"bold 18px sans-serif");line(note,116);
+    [{k:"h",c:head},...rows,{k:"f",c:foot}].forEach((r,i)=>{let x=20;const y=130+i*30;
+      g.fillStyle=r.k==="h"||r.k==="f"?"#dbe4ff":col[r.k];g.fillRect(20,y,W-40,30);
+      g.font=(r.k==="h"||r.k==="f"?"bold ":"")+"16px sans-serif";
+      r.c.forEach((v,j)=>{g.strokeStyle="#777";g.strokeRect(x,y,w[j],30);const d=parseInt((col[r.k]||"#ffffff").slice(1),16);
+        g.fillStyle=(d>>16)*.3+(d>>8&255)*.59+(d&255)*.11<130?"#fff":"#111";g.fillText(String(v??""),x+6,y+21,w[j]-10);x+=w[j]})});
+    line("ลงชื่อ ........................ เหรัญญิก          ลงชื่อ ........................ ครูที่ปรึกษา",H-50);
+    box.querySelector("img").src=c.toDataURL("image/png");
+  }
+  box.oninput=e=>{const k=e.target.dataset.k;if(!k)return;col[k]=e.target.value;try{localStorage.setItem("repcol",JSON.stringify(col))}catch{}draw()};
+  box.onclick=e=>{
+    const a=e.target.dataset.r;if(!a)return;
+    c.toBlob(b=>{
+      const f=new File([b],"report.png",{type:"image/png"});
+      if(a==="share"&&navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).catch(()=>{});
+      const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download="report.png";document.body.appendChild(l);l.click();l.remove();
+    });
+  };
+  document.body.appendChild(box);draw();
+};
 render();
 })();
