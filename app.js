@@ -50,6 +50,7 @@ const timer = setInterval(() => {
 
 const isPool = p => p.kind === "pool";
 const txs = p => (D.pools || []).filter(x => x.pid === p.id);
+const adjList = p => (D.ledger || []).filter(l => l.pid === p.id || (!l.pid && D.projects[0]?.id === p.id));
 const inRoster = (p, s) => !p.members || p.members.includes(s.id);
 const roster = p => students().filter(s => inRoster(p, s));
 const due = (p, s) => !inRoster(p, s) ? 0 : p.funds.reduce((a, f) => {
@@ -69,8 +70,7 @@ function sum(p) {
       c += m[f.id]?.c || 0;
       t += m[f.id]?.t || 0;
     }));
-    D.ledger.filter(l => l.pid === p.id || (!l.pid && D.projects[0]?.id === p.id))
-      .forEach(l => add(l.way, l.type === "out" ? -l.amt : +l.amt));
+    adjList(p).forEach(l => add(l.way, l.type === "out" ? -l.amt : +l.amt));
   }
   return { c, t, all: c + t };
 }
@@ -116,7 +116,13 @@ function view(p) {
   const m = sum(p);
   let h = `<div class="box"><b>${esc(p.name)}</b> · รวม ${fm(m.all)} บาท (สด ${fm(m.c)} / โอน ${fm(m.t)})<br><button class="main" data-a="shot">🖼️ บันทึกรูปรายงาน</button>${role === "m" ? `<button data-a="pin">${D.pinnedId === p.id ? "เลิกปักหมุด" : "📌 ปักหมุด"}</button>` : ""}`;
   if (isPool(p)) return h + (role ? '<button data-a="pin_in">➕ ฝากเข้า</button><button data-a="pin_out">➖ ถอนออก</button>' : "") + history(p) + "</div>";
-  return h + `</div><input class="wide" id="q" placeholder="🔍 ค้นหาเลขที่หรือชื่อ" value="${esc(q)}">
+  const adjs = adjList(p);
+  const adjSum = adjs.reduce((a, l) => a + (l.type === "out" ? -l.amt : +l.amt), 0);
+  const adjHtml = adjs.map(l => `<div class="tx">${esc(l.date)} · ${esc(l.note || "ปรับยอด")} <span class="${l.type === "out" ? "out" : "in"}">${l.type === "out" ? "−" : "+"}${fm(l.amt)}</span> (${l.way === "t" ? "บัญชี" : "เงินสด"})${role === "m" ? ` <button data-a="deladj" data-s="${esc(l.id)}">ลบ</button>` : ""}</div>`).reverse().join("");
+  return h + (role === "m" ? `<button data-a="adj_in">➕ ปรับเพิ่ม</button><button data-a="adj_out">➖ ปรับลด</button>` : "") +
+    (adjSum ? `<br><small>ปรับยอดผู้จัดการ: ${adjSum > 0 ? "+" : ""}${fm(adjSum)} บาท</small>` : "") +
+    (adjs.length ? `<details><summary>🧾 ประวัติปรับยอด (${adjs.length})</summary>${adjHtml}</details>` : "") +
+    `</div><input class="wide" id="q" placeholder="🔍 ค้นหาเลขที่หรือชื่อ" value="${esc(q)}">
   <div>${[["all", "ทั้งหมด"], ["g", "🥳 ครบ"], ["y", "🐣 ไม่ครบ"], ["r", "🥺 ยังไม่จ่าย"]].map(([k, t]) => `<button data-a="flt" data-s="${k}" class="${flt === k ? "on" : ""}">${t} ${roster(p).filter(s => k === "all" || state(p, s) === k).length}</button>`).join("")}</div><div id="list">${people(p)}</div>`;
 }
 
@@ -168,7 +174,7 @@ const WAY = ["เก็บเป็น", [["c", "💵 เงินสด"], ["t"
 
 function report(p) {
   const m = sum(p);
-  let rows, head, w;
+  let rows, head, w, adjSum = 0, extraH = 0;
   if (isPool(p)) {
     let b = 0;
     head = ["วันที่", "มาจาก / ไปไหน", "เข้า", "ออก", "เก็บเป็น", "คงเหลือ"];
@@ -178,6 +184,8 @@ function report(p) {
       return [x.date, x.note, x.type === "in" ? fm(x.amt) : "", x.type === "in" ? "" : fm(x.amt), x.way === "t" ? "บัญชี" : "เงินสด", fm(b)];
     });
   } else {
+    adjSum = adjList(p).reduce((a, l) => a + (l.type === "out" ? -l.amt : +l.amt), 0);
+    if (adjSum) extraH = 22;
     head = ["เลขที่", "ชื่อ-สกุล", ...p.funds.map(f => f.name + " (" + f.amt + ")"), "จ่ายแล้ว", "ค้าง"];
     w = [60, 250, ...p.funds.map(() => 130), 90, 80];
     rows = students().map(s => [
@@ -189,7 +197,7 @@ function report(p) {
       paid(p, s), due(p, s)
     ]);
   }
-  const W = w.reduce((a, b) => a + b, 40), H = rows.length * 30 + 260;
+  const W = w.reduce((a, b) => a + b, 40), H = rows.length * 30 + 260 + extraH;
   const c = document.createElement("canvas"), g = c.getContext("2d");
   c.width = W; c.height = H;
   g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
@@ -197,8 +205,9 @@ function report(p) {
   g.fillStyle = "#222"; g.font = "16px sans-serif";
   g.fillText("ณ " + new Date().toLocaleString("th-TH"), 20, 66);
   g.fillText(`คงเหลือ ${fm(m.all)} บาท (เงินสด ${fm(m.c)} / บัญชี ${fm(m.t)})`, 20, 92);
+  if (adjSum) g.fillText(`ปรับยอดผู้จัดการ: ${adjSum > 0 ? "+" : ""}${fm(adjSum)} บาท`, 20, 114);
   [head, ...rows].forEach((r, i) => {
-    let x = 20; const y = 110 + i * 30;
+    let x = 20; const y = 110 + extraH + i * 30;
     if (!i) { g.fillStyle = "#dcefe3"; g.fillRect(20, y, W - 40, 30); }
     r.forEach((v, j) => {
       g.strokeStyle = "#999"; g.strokeRect(x, y, w[j], 30);
@@ -253,6 +262,14 @@ document.addEventListener("click", e => {
   }
   if (a === "deltx") { if (confirm("ลบรายการนี้?")) { D.pools = D.pools.filter(x => x.id !== si); save(); } return; }
   if (role !== "m") return;
+  if (a === "adj_in" || a === "adj_out") {
+    return form(a === "adj_in" ? "ปรับยอดเพิ่ม (ผู้จัดการ)" : "ปรับยอดลด (ผู้จัดการ)", [["จำนวนบาท", "number"], WAY, ["เหตุผล (เช่น สำรองจ่าย/แก้ยอด)", "text"]], (amt, way, note) => {
+      if (!(+amt > 0)) return;
+      (D.ledger ??= []).push({ id: uid(), pid: p.id, type: a === "adj_in" ? "in" : "out", amt: +amt, way, note: note || "ปรับยอดผู้จัดการ", date: new Date().toLocaleDateString("th-TH") });
+      save();
+    });
+  }
+  if (a === "deladj") { if (confirm("ลบรายการปรับยอดนี้?")) { D.ledger = (D.ledger || []).filter(l => l.id !== si); save(); } return; }
   if (a === "pin") { D.pinnedId = D.pinnedId === p.id ? "" : p.id; save(); }
   else if (a === "newp" || a === "newpool") form("ชื่อโปรเจกต์", [["ชื่อ", "text"]], n => { pid = uid(); D.projects.push({ id: pid, name: n, funds: [], pay: {}, ...(a === "newpool" ? { kind: "pool" } : { members: [] }) }); save(); if (a === "newp") setTimeout(() => window.importNames(pid), 100); });
   else if (a === "newf") { if (!isPool(p)) form("เพิ่มกองใน " + p.name, [["ชื่อกอง", "text"], ["คนละกี่บาท", "number"]], (name, amt) => { p.funds.push({ id: uid(), name, amt: +amt }); save(); }); }
