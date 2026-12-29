@@ -35,8 +35,6 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @keyframes run{from{margin-left:-40%}to{margin-left:100%}}
 #shot{position:fixed;inset:0;background:#000d;z-index:20;overflow:auto;padding:12px;text-align:center}#shot img{max-width:100%}
 dialog{width:min(94vw,420px);border-radius:16px}dialog input,dialog select{width:100%}
-.hero div{opacity:.95;line-height:1.45}
-.owed-pill{display:inline-block;margin-top:4px;font-size:.88rem;font-weight:600}
 </style>`);
 document.body.insertAdjacentHTML("beforeend", '<dialog id="dlg"></dialog>');
 
@@ -52,17 +50,14 @@ const timer = setInterval(() => {
 
 const isPool = p => p.kind === "pool";
 const txs = p => (D.pools || []).filter(x => x.pid === p.id);
-const due = (p, s) => p.funds.reduce((a, f) => {
+const inRoster = (p, s) => !p.members || p.members.includes(s.id);
+const roster = p => students().filter(s => inRoster(p, s));
+const due = (p, s) => !inRoster(p, s) ? 0 : p.funds.reduce((a, f) => {
   const x = p.pay[s.id]?.[f.id];
   return a + (x?.x ? 0 : Math.max(0, f.amt - val(x)));
 }, 0);
 const paid = (p, s) => p.funds.reduce((a, f) => a + val(p.pay[s.id]?.[f.id]), 0);
 const state = (p, s) => p.funds.length && !due(p, s) ? "g" : paid(p, s) ? "y" : "r";
-const owedList = (p, s) => (p.funds || []).map(f => {
-  const x = p.pay[s.id]?.[f.id];
-  const rem = x?.x ? 0 : Math.max(0, f.amt - val(x));
-  return rem ? `${f.name} ขาด ${fm(rem)}` : "";
-}).filter(Boolean);
 
 function sum(p) {
   let c = 0, t = 0;
@@ -84,11 +79,8 @@ const students = () => D.students.slice().sort((a, b) => a.n - b.n);
 const current = () => D.projects.find(p => p.id === pid) || D.projects.find(p => p.id === D.pinnedId) || D.projects.find(p => !p.archived) || D.projects[0];
 
 function card(p, s) {
-  const d = due(p, s), miss = owedList(p, s);
-  const statusText = d
-    ? `⚠️ ค้าง ${fm(d)} บาท (${esc(miss.join(", "))})`
-    : "🥳 จ่ายครบแล้ว";
-  return `<div class="pc ${state(p, s)}"><b>${s.n}. ${esc(s.name)}</b> · <span class="owed-pill">${statusText}</span><div class="funds">${p.funds.map(f => {
+  const d = due(p, s);
+  return `<div class="pc ${state(p, s)}"><b>${s.n}. ${esc(s.name)}</b> · ${!p.funds.length ? "ยังไม่มีกอง" : d ? "ค้าง " + d : "🥳 ครบ"}<div class="funds">${p.funds.map(f => {
     const x = p.pay[s.id]?.[f.id], v = val(x);
     const ids = `data-p="${esc(p.id)}" data-s="${esc(s.id)}" data-f="${esc(f.id)}"`;
     const [c, t] = x?.x ? ["skip", "🚫 ไม่ต้องจ่าย"]
@@ -115,7 +107,7 @@ function pinned() {
 }
 
 function people(p) {
-  return students().filter(s => (!q || (/^\d+$/.test(q) ? s.n === +q : s.name.includes(q))) && (flt === "all" || state(p, s) === flt))
+  return roster(p).filter(s => (!q || (/^\d+$/.test(q) ? s.n === +q : s.name.includes(q))) && (flt === "all" || state(p, s) === flt))
     .map(s => card(p, s)).join("") || "ไม่พบรายชื่อ";
 }
 
@@ -125,7 +117,7 @@ function view(p) {
   let h = `<div class="box"><b>${esc(p.name)}</b> · รวม ${fm(m.all)} บาท (สด ${fm(m.c)} / โอน ${fm(m.t)})<br><button class="main" data-a="shot">🖼️ บันทึกรูปรายงาน</button>${role === "m" ? `<button data-a="pin">${D.pinnedId === p.id ? "เลิกปักหมุด" : "📌 ปักหมุด"}</button>` : ""}`;
   if (isPool(p)) return h + (role ? '<button data-a="pin_in">➕ ฝากเข้า</button><button data-a="pin_out">➖ ถอนออก</button>' : "") + history(p) + "</div>";
   return h + `</div><input class="wide" id="q" placeholder="🔍 ค้นหาเลขที่หรือชื่อ" value="${esc(q)}">
-  <div>${[["all", "ทั้งหมด"], ["g", "🥳 ครบ"], ["y", "🐣 ไม่ครบ"], ["r", "🥺 ยังไม่จ่าย"]].map(([k, t]) => `<button data-a="flt" data-s="${k}" class="${flt === k ? "on" : ""}">${t} ${students().filter(s => k === "all" || state(p, s) === k).length}</button>`).join("")}</div><div id="list">${people(p)}</div>`;
+  <div>${[["all", "ทั้งหมด"], ["g", "🥳 ครบ"], ["y", "🐣 ไม่ครบ"], ["r", "🥺 ยังไม่จ่าย"]].map(([k, t]) => `<button data-a="flt" data-s="${k}" class="${flt === k ? "on" : ""}">${t} ${roster(p).filter(s => k === "all" || state(p, s) === k).length}</button>`).join("")}</div><div id="list">${people(p)}</div>`;
 }
 
 function render() {
@@ -140,11 +132,9 @@ function render() {
     return;
   }
   if (s) {
-    const mine = D.projects.filter(o => !isPool(o) && !o.archived);
+    const mine = D.projects.filter(o => !isPool(o) && !o.archived && inRoster(o, s));
     const total = mine.reduce((a, o) => a + due(o, s), 0);
-    const lines = mine.flatMap(o => owedList(o, s).map(t => `${o.name}: ${t}`));
-    h += `<div class="box hero">${esc(s.name)}<b>${total ? "ค้าง " + fm(total) + " บาท" : "🎉 จ่ายครบแล้ว"}</b>` +
-      `<div style="margin-top:6px;font-size:.92rem">${lines.length ? "⚠️ ติด: " + esc(lines.join(" · ")) : "✅ ไม่มีค้างจ่ายในโปรเจกต์ที่เปิดอยู่"}</div></div>` +
+    h += `<div class="box hero">${esc(s.name)}<b>${total ? "ค้าง " + fm(total) + " บาท" : "🎉 จ่ายครบแล้ว"}</b></div>` +
       mine.map(o => `<b style="color:#fff">🎁 ${esc(o.name)}</b>${card(o, s)}`).join("");
   }
   const qr = p?.qr;
@@ -264,13 +254,13 @@ document.addEventListener("click", e => {
   if (a === "deltx") { if (confirm("ลบรายการนี้?")) { D.pools = D.pools.filter(x => x.id !== si); save(); } return; }
   if (role !== "m") return;
   if (a === "pin") { D.pinnedId = D.pinnedId === p.id ? "" : p.id; save(); }
-  else if (a === "newp" || a === "newpool") form("ชื่อโปรเจกต์", [["ชื่อ", "text"]], n => { pid = uid(); D.projects.push({ id: pid, name: n, funds: [], pay: {}, ...(a === "newpool" && { kind: "pool" }) }); save(); });
+  else if (a === "newp" || a === "newpool") form("ชื่อโปรเจกต์", [["ชื่อ", "text"]], n => { pid = uid(); D.projects.push({ id: pid, name: n, funds: [], pay: {}, ...(a === "newpool" ? { kind: "pool" } : { members: [] }) }); save(); if (a === "newp") setTimeout(() => window.importNames(pid), 100); });
   else if (a === "newf") { if (!isPool(p)) form("เพิ่มกองใน " + p.name, [["ชื่อกอง", "text"], ["คนละกี่บาท", "number"]], (name, amt) => { p.funds.push({ id: uid(), name, amt: +amt }); save(); }); }
   else if (a === "editf") { if (p.funds.length) form("แก้ยอดกอง", [["กอง", p.funds.map(f => [f.id, f.name])], ["ยอดใหม่", "number"]], (id, amt) => { p.funds.find(f => f.id === id).amt = +amt; save(); }); }
   else if (a === "arch") { p.archived = !p.archived; save(); }
-  else if (a === "addstu") form("เพิ่มชื่อ", [["เลขที่", "number"], ["ชื่อ-สกุล", "text"]], (n, name) => { D.students.push({ id: uid(), n: +n, name }); save(); });
+  else if (a === "addstu") window.importNames(p.id);
   else if (a === "rename") { const s = D.students.find(o => o.id === si); form("แก้ชื่อ", [["ชื่อ", "text", s.name]], n => { s.name = n; save(); }); }
-  else if (a === "delstu") { if (confirm("ลบคนนี้?")) { D.students = D.students.filter(o => o.id !== si); save(); } }
+  else if (a === "delstu") window.removeMember(p.id, si);
   else if (a === "backup") { const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([JSON.stringify(D)])); l.download = "backup.json"; l.click(); }
 });
 
