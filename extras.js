@@ -38,7 +38,7 @@ card=(p,s)=>oldCard(p,s).replace("<b>",()=>avatar(s.id)+"<b>");
 pinned=function(){
   const p=D.projects.find(o=>o.id===D.pinnedId);if(!p)return"";
   const m=sum(p);let need=0,left=0;
-  if(!isPool(p))D.students.forEach(s=>{p.funds.forEach(f=>{if(!p.pay[s.id]?.[f.id]?.x)need+=f.amt});left+=due(p,s)});
+  if(!isPool(p))roster(p).forEach(s=>{p.funds.forEach(f=>{if(!p.pay[s.id]?.[f.id]?.x)need+=f.amt});left+=due(p,s)});
   const pc=need?Math.floor((need-left)*100/need):0;
   return`<div class="gold">📌 <b>${esc(p.name)}</b> ${need?`<span class="pct">${pc}% ${pc===100?"ครบแล้ว 🎉":pc>=70?"ใกล้ครบแล้ว 💪":"ช่วยกันนะ ✨"}</span>`:""}
   <div class="num">${fm(m.all)} <small style="font-size:1.4rem">บาท</small></div>
@@ -59,7 +59,7 @@ function paint(){
   const s=D.students.find(o=>o.id===me);
   if(s){
     let owe=0;const items=[];
-    D.projects.filter(p=>!isPool(p)&&!p.archived).forEach(p=>p.funds.forEach(f=>{
+    D.projects.filter(p=>!isPool(p)&&!p.archived&&inRoster(p,s)).forEach(p=>p.funds.forEach(f=>{
       const x=p.pay[s.id]?.[f.id],v=val(x),d=x?.x?0:Math.max(0,f.amt-v);owe+=d;
       const [bg,t]=x?.x?["#eee","➖ ยกเว้น"]:d?[v?"#fff0c2":"#ffe0e3",(v?"🟡 จ่ายแล้ว "+fm(v)+" · ":"🔴 ")+"ค้าง "+fm(d)]:["#dcf5e3","✅ ครบ"];
       items.push(`<div style="display:flex;justify-content:space-between;gap:8px;background:${bg};border-radius:12px;padding:8px 10px;margin:5px 0;text-align:left"><span>${esc(f.name)}<br><small>${esc(p.name)}</small></span><b style="text-align:right">${t}</b></div>`);
@@ -176,9 +176,9 @@ report=function(p){
   }else{
     head=["เลขที่","ชื่อ-สกุล",...p.funds.map(f=>f.name+" ("+f.amt+")"),"จ่ายแล้ว","ค้าง"];w=[60,260,...p.funds.map(()=>150),90,80];
     let tp=0,td=0;const n={g:0,y:0,r:0};
-    rows=students().map(s=>{const k=state(p,s),a=paid(p,s),d=due(p,s);tp+=a;td+=d;n[k]++;
+    rows=roster(p).map(s=>{const k=state(p,s),a=paid(p,s),d=due(p,s);tp+=a;td+=d;n[k]++;
       return{k,c:[s.n,s.name,...p.funds.map(f=>{const x=p.pay[s.id]?.[f.id];return x?.x?"ยกเว้น":val(x)+(x?.t&&x?.c?" ผสม":x?.t?" โอน":x?.c?" สด":"")}),a,d]}});
-    foot=["","รวมทั้งสิ้น",...p.funds.map(f=>fm(students().reduce((a,s)=>a+val(p.pay[s.id]?.[f.id]),0))),fm(tp),fm(td)];
+    foot=["","รวมทั้งสิ้น",...p.funds.map(f=>fm(roster(p).reduce((a,s)=>a+val(p.pay[s.id]?.[f.id]),0))),fm(tp),fm(td)];
     note=`ชำระครบ ${n.g} คน ชำระบางส่วน ${n.y} คน ยังไม่ชำระ ${n.r} คน ยอดค้างรวม ${fm(td)} บาท`;
   }
   const TW=w.reduce((a,b)=>a+b,0),W=Math.max(TW+120,900),c=document.createElement("canvas");
@@ -251,5 +251,94 @@ help.onclick=()=>{
   box.querySelector("button").onclick=()=>box.remove();
   document.body.appendChild(box);
 };
+const cashCol=fs.collection("cash");let cash=[];
+cashCol.onSnapshot(q=>{cash=q.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>b.at-a.at);redraw()},()=>{});
+const projectById=id=>D.projects.find(p=>p.id===id);
+const hasPaid=(p,id)=>Object.values(p.pay[id]||{}).some(x=>val(x)>0);
+const freeze=()=>D.projects.forEach(p=>{if(!isPool(p)&&!p.members)p.members=D.students.map(s=>s.id)});
+function overlay(html){
+  const box=document.createElement("div");
+  box.style.cssText="position:fixed;inset:0;z-index:56;background:#000c;overflow:auto;padding:12px";
+  box.innerHTML=`<div class="box" style="max-width:480px;margin:auto"><div style="text-align:right"><button data-close>✖ ปิด</button></div>${html}</div>`;
+  box.querySelector("[data-close]").onclick=()=>box.remove();
+  document.body.appendChild(box);return box;
+}
+window.importNames=id=>{
+  const p=projectById(id);if(!p||isPool(p)||role!=="m")return;
+  const box=overlay(`<h3>📥 เพิ่มรายชื่อเข้า “${esc(p.name)}”</h3><p>บรรทัดละคน เช่น <b>31 สมชาย ใจดี</b></p>
+  <textarea class="wide" rows="8"></textarea><p>หรือเลือกไฟล์ .txt / .csv <input type="file" accept=".txt,.csv"></p><button class="wide main" data-ok>เพิ่มรายชื่อ</button>`);
+  const area=box.querySelector("textarea");
+  box.querySelector("input").onchange=async e=>{if(e.target.files[0])area.value=await e.target.files[0].text()};
+  box.querySelector("[data-ok]").onclick=()=>{
+    const rows=area.value.replace(/^\uFEFF/,"").split(/\r?\n/).map(l=>l.replace(/["\t,;]+/g," ").trim().replace(/\s+/g," ")).map(l=>l.match(/^(\d+)[.)]?\s*(\D.*)$/)).filter(Boolean);
+    if(!rows.length)return alert("ไม่พบรายชื่อ ต้องขึ้นต้นด้วยเลขที่ เช่น 31 ชื่อ นามสกุล");
+    if(!live)return alert("รอข้อมูลอัปเดตก่อน");
+    freeze();p.members??=[];
+    rows.forEach(([,n,name])=>{
+      let s=D.students.find(o=>o.n===+n&&o.name===name);
+      if(!s){s={id:uid(),n:+n,name};D.students.push(s)}
+      if(!p.members.includes(s.id))p.members.push(s.id);
+    });
+    box.remove();save();alert("เพิ่มแล้ว "+rows.length+" คน");
+  };
+};
+window.removeMember=(id,sid)=>{
+  const p=projectById(id);if(!p||role!=="m")return;
+  if(!confirm("เอาคนนี้ออกจากโปรเจกต์ “"+p.name+"” ?"+(hasPaid(p,sid)?"\nยอดที่จ่ายในโปรเจกต์นี้จะถูกลบด้วย":"")))return;
+  freeze();p.members=p.members.filter(x=>x!==sid);delete p.pay[sid];save();
+};
+function pickMembers(p){
+  const box=overlay(`<h3>👥 ใครอยู่ใน “${esc(p.name)}”</h3>
+  <button data-set="all">ทั้งหมด</button><button data-set="none">ไม่เลือกเลย</button><button data-set="a">เลขที่ 1–30</button><button data-set="b">31 ขึ้นไป</button>
+  ${students().map(s=>`<label style="display:block;padding:6px"><input type="checkbox" value="${esc(s.id)}" data-n="${+s.n}" ${inRoster(p,s)?"checked":""}> ${s.n}. ${esc(s.name)}</label>`).join("")}
+  <button class="wide main" data-ok>บันทึก</button>`);
+  const ticks=[...box.querySelectorAll("input")];
+  box.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>ticks.forEach(t=>{const k=b.dataset.set,n=+t.dataset.n;t.checked=k==="all"||(k==="a"&&n<=30)||(k==="b"&&n>30)}));
+  box.querySelector("[data-ok]").onclick=()=>{
+    if(!live)return alert("รอข้อมูลอัปเดตก่อน");
+    const chosen=ticks.filter(t=>t.checked).map(t=>t.value);
+    const lost=Object.keys(p.pay).filter(id=>!chosen.includes(id)&&hasPaid(p,id));
+    p.members=[...chosen,...lost];box.remove();save();
+    if(lost.length)alert("มี "+lost.length+" คนที่จ่ายเงินแล้ว จึงยังคงไว้ในรายชื่อ");
+  };
+}
+function deleteProject(p){
+  if(!confirm("ลบโปรเจกต์ “"+p.name+"” ? ยอดเงินของโปรเจกต์นี้จะหายจากยอดรวม"))return;
+  if(prompt("พิมพ์คำว่า ลบ เพื่อยืนยัน")?.trim()!=="ลบ")return;
+  if(!live)return alert("รอข้อมูลอัปเดตก่อน");
+  const first=D.projects[0]?.id;
+  D.ledger.forEach(l=>{if(!l.pid)l.pid=first});
+  D.ledger=D.ledger.filter(l=>l.pid!==p.id);D.pools=D.pools.filter(x=>x.pid!==p.id);
+  D.projects=D.projects.filter(o=>o!==p);
+  if(D.pinnedId===p.id)D.pinnedId="";
+  pid="";save();
+}
+const cashFile=document.createElement("input");cashFile.type="file";cashFile.accept="image/*";
+cashFile.onchange=async()=>{
+  const p=current();if(!cashFile.files[0]||!p)return;
+  const note=prompt("เขียนกำกับรูป เช่น เงินสด 2,100 บาท");
+  if(note!==null){
+    const i=await createImageBitmap(cashFile.files[0]),z=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement("canvas");
+    c.width=i.width*z;c.height=i.height*z;c.getContext("2d").drawImage(i,0,0,c.width,c.height);
+    cashCol.add({pid:p.id,img:c.toDataURL("image/jpeg",.7),note:note.slice(0,100),at:Date.now()}).catch(()=>alert("อัปโหลดไม่สำเร็จ เช็ก Rules หรือรูปใหญ่เกินไป"));
+  }
+  cashFile.value="";
+};
+function projectTools(){
+  const sel=document.getElementById("proj"),p=D&&current();if(!sel||!p)return;
+  const list=cash.filter(c=>c.pid===p.id);
+  let h=role==="m"?`<div class="box">${isPool(p)?"":'<button data-x="members">👥 เลือกรายชื่อ</button><button data-x="import">📥 เพิ่ม/อัปโหลดรายชื่อ</button>'}<button data-x="delproj" style="color:#c62839">🗑️ ลบโปรเจกต์นี้</button></div>`:"";
+  h+=`<details class="box"><summary>💵 รูปนับเงินสด (${list.length})</summary>${role?'<button class="wide main" data-x="cashadd">📷 เพิ่มรูป</button>':""}${list.map(c=>`<div class="tx"><b>${esc(c.note)}</b><br><small>${new Date(c.at).toLocaleString("th-TH")}</small>${String(c.img).startsWith("data:image/")?`<img src="${esc(c.img)}" alt="รูปนับเงิน" style="max-width:100%">`:""}${role?`<button data-x="cashdel" data-id="${esc(c.id)}">🗑️ ลบรูป</button>`:""}</div>`).join("")||"<p>ยังไม่มีรูป</p>"}</details>`;
+  sel.insertAdjacentHTML("afterend",h);
+}
+window.onAppRender(projectTools);
+document.addEventListener("click",e=>{
+  const a=e.target.dataset.x,p=D&&current();if(!a||!p)return;
+  if(a==="members"&&role==="m")pickMembers(p);
+  if(a==="import")importNames(p.id);
+  if(a==="delproj"&&role==="m")deleteProject(p);
+  if(a==="cashadd"&&role)cashFile.click();
+  if(a==="cashdel"&&role&&confirm("ลบรูปนี้?"))cashCol.doc(e.target.dataset.id).delete();
+});
 render();
 })();
