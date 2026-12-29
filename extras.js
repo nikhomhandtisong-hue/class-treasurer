@@ -230,5 +230,26 @@ report=function(p){
   document.body.appendChild(box);draw();
   document.fonts?.load("700 18px Sarabun","ก").then(draw).catch(()=>{});
 };
+const help=document.createElement("button");
+help.textContent="❓ คู่มือ";
+help.style.cssText="position:absolute;top:8px;right:8px;z-index:30;background:#ffd54a;color:#222;border:2px solid #fff;border-radius:99px;box-shadow:0 4px 12px #0008";
+document.body.appendChild(help);
+document.head.insertAdjacentHTML("beforeend","<style>main{padding-top:64px!important}</style>");
+help.onclick=()=>{
+  const sec=(title,items,open)=>`<details ${open?"open":""} style="background:#f3edff;border-radius:14px;padding:10px;margin:8px 0"><summary>${title}</summary><ol style="padding-left:22px;margin:8px 0">${items.map(i=>`<li style="margin:6px 0">${i}</li>`).join("")}</ol></details>`;
+  let h=sec("🙂 เริ่มใช้ครั้งแรก",["พิมพ์ชื่อหรือเลขที่ของตัวเองในช่อง <b>คุณคือใคร</b>","กดปุ่ม <b>ใช่ฉันเอง</b>","เลือกผิด กด <b>เปลี่ยนคน</b>"],true)
+  +sec("💰 ดูว่าตัวเองค้างไหม",["ดูการ์ดโปรไฟล์ด้านบน <b>จุดแดง</b> คือยอดค้าง <b>✓ เขียว</b> คือครบ","รายการด้านล่างบอกว่าค้างค่าอะไร เท่าไร"])
+  +sec("📸 โอนจ่ายด้วย QR",["กดเปิด <b>QR พร้อมเพย์</b>","กด <b>บันทึกรูป</b> (ถ้าเปิดจาก Messenger หรือ LINE ให้กดเปิดใน Chrome ก่อน)","โอนแล้วบอกเหรัญญิก ยอดจะเปลี่ยนเมื่อเหรัญญิกบันทึก"])
+  +sec("👥 ดูของเพื่อน / โปรเจกต์อื่น",["กดเปิด <b>ดูของทุกคน / โปรเจกต์อื่น</b>","เลือกโปรเจกต์ แล้วค้นด้วยชื่อหรือเลขที่"])
+  +sec("🐼 แต่งโปรไฟล์",["<b>ใส่รูป</b> หรือ <b>สุ่มตัวการ์ตูน</b>","กด <b>ชื่อเล่น</b> เพื่อตั้งชื่อ","ทุกคนที่เปิดเว็บจะเห็นรูปและชื่อเล่น"])
+  +sec("🚨 แจ้งปัญหา",["กดปุ่มแดง <b>แจ้ง</b> มุมขวาล่าง","ใส่ชื่อ และพิมพ์เรื่อง เช่น ฉันจ่ายแล้วนะ"])
+  +sec("🟢 ใครออนไลน์",["กดแถบ <b>ออนไลน์ตอนนี้</b> ด้านบน"]);
+  if(role)h+=sec("🧝 ผู้ดูแล / ผู้จัดการ",["แตะช่องกองเพื่อสลับสถานะ: จ่ายสด → โอน → ไม่ต้องจ่าย → ล้าง","<b>พิมพ์ยอด</b> ใช้ตอนจ่ายบางส่วนหรือจ่ายผสม","<b>บันทึกรูปรายงาน</b> ได้หนังสือแจ้ง กด <b>แก้ไขข้อความ</b> เพื่อเปลี่ยนหัวข้อและช่องลงชื่อ","ผู้จัดการเท่านั้น: เพิ่มโปรเจกต์ กอง รายชื่อ ปักหมุด QR และการ์ดประกาศ","ใช้เสร็จกด <b>ออกจากระบบ</b>"]);
+  const box=document.createElement("div");
+  box.style.cssText="position:fixed;inset:0;z-index:57;background:#000c;overflow:auto;padding:14px";
+  box.innerHTML=`<div class="box" style="max-width:480px;margin:auto"><div style="text-align:right"><button>✖ ปิด</button></div><h2 style="text-align:center;margin:4px">📖 คู่มือการใช้งาน</h2>${h}</div>`;
+  box.querySelector("button").onclick=()=>box.remove();
+  document.body.appendChild(box);
+};
 render();
 })();
