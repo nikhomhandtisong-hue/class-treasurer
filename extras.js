@@ -7,6 +7,7 @@ let prof={},count=1,reps=[],stop=null,purged=false;
 
 document.head.insertAdjacentHTML("beforeend",`<style>
 header,.snow{display:none!important}
+#shot{z-index:48!important}
 body{background:radial-gradient(circle at top,#33256b,#100c26 60%) fixed!important}
 main{max-width:640px;padding:12px 12px 90px}
 .box{border:0!important;border-radius:22px;box-shadow:0 8px 22px #0005;padding:14px}
@@ -147,7 +148,7 @@ if(inApp)document.addEventListener("click",e=>{
 document.head.insertAdjacentHTML("beforeend",`<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">`);
 report=function(p){
   if(inApp)return needChrome();
-  let o={g:"#c8f2d4",y:"#ffefb0",r:"#ffc9cf",org:"",tre:"",tea:"",sign:true,color:true};
+  let o={g:"#c8f2d4",y:"#ffefb0",r:"#ffc9cf",org:"",tre:"",tea:"",title:"",subj:"",to:"",end:"",s1:true,s2:true,color:true};
   try{Object.assign(o,JSON.parse(localStorage.getItem("repopt")||"{}"))}catch{}
   const m=sum(p),pool=isPool(p);let head,w,rows,foot,note;
   if(pool){
@@ -164,21 +165,25 @@ report=function(p){
   }
   const TW=w.reduce((a,b)=>a+b,0),W=Math.max(TW+120,900),c=document.createElement("canvas");
   const box=document.createElement("div");box.id="shot";
-  const inp=(k,t)=>`<input class="wide" data-o="${k}" placeholder="${t}" value="${esc(o[k])}" maxlength="60">`;
+  const def={title:pool?"รายงานบัญชีรับ-จ่ายเงินห้อง":"หนังสือแจ้งยอดการชำระเงิน",subj:(pool?"รายงาน":"แจ้งยอดการชำระ ")+p.name,to:"ครูที่ปรึกษา และสมาชิกในห้องทุกคน",end:"จึงเรียนมาเพื่อโปรดทราบ"};
+  const txt=k=>o[k]||def[k]||"";
+  const inp=(k,t)=>`<label style="display:block;color:#fff;text-align:left">${t}<input class="wide" data-o="${k}" value="${esc(txt(k))}" maxlength="80"></label>`;
   const chk=(k,t)=>`<label style="color:#fff;margin:8px;display:inline-block"><input type="checkbox" data-o="${k}" ${o[k]?"checked":""} style="width:22px;height:22px;vertical-align:middle"> ${t}</label>`;
   box.innerHTML=`<button data-a="close">✖ ปิด</button><button data-r="save">💾 บันทึกรูป</button><button data-r="share">📤 แชร์</button>
-  <div style="max-width:480px;margin:8px auto">${inp("org","ชื่อโรงเรียน / ห้อง (ไม่ใส่ก็ได้)")}${chk("sign","ช่องลงชื่อ")}${chk("color","สีตามสถานะ")}${inp("tre","ชื่อเหรัญญิก")}${inp("tea","ชื่อครูที่ปรึกษา")}
-  <div style="color:#fff">${[["g","ครบ"],["y","ไม่ครบ"],["r","ยังไม่จ่าย"]].map(([k,t])=>`<label style="margin:6px">${t} <input type="color" data-o="${k}" value="${esc(o[k])}" style="width:44px;height:34px;padding:2px;vertical-align:middle"></label>`).join("")}</div></div><img alt="รายงาน">`;
+  <details style="max-width:480px;margin:8px auto"><summary class="box">✏️ แก้ไขข้อความ / ช่องลงชื่อ</summary>
+  ${inp("title","หัวข้อบนสุด")}${inp("org","โรงเรียน / ห้อง")}${inp("subj","เรื่อง")}${inp("to","เรียน")}${inp("end","ข้อความปิดท้าย")}
+  ${chk("s1","ลงชื่อเหรัญญิก")}${inp("tre","ชื่อเหรัญญิก")}${chk("s2","ลงชื่อครูที่ปรึกษา")}${inp("tea","ชื่อครูที่ปรึกษา")}${chk("color","สีตามสถานะ")}
+  <div style="color:#fff">${[["g","ครบ"],["y","ไม่ครบ"],["r","ยังไม่จ่าย"]].map(([k,t])=>`<label style="margin:6px">${t} <input type="color" data-o="${k}" value="${esc(o[k])}" style="width:44px;height:34px;padding:2px;vertical-align:middle"></label>`).join("")}</div></details><img alt="รายงาน">`;
   function draw(){
-    const top=o.org?330:300,end=top+(rows.length+2)*30,H=end+(o.sign?280:110);
+    const top=o.org?330:300,end=top+(rows.length+2)*30,H=end+(o.s1||o.s2?280:110);
     c.width=W*2;c.height=H*2;const g=c.getContext("2d");g.scale(2,2);
     g.fillStyle="#fff";g.fillRect(0,0,W,H);
     const text=(t,x,y,size=18,bold,align="left",max)=>{g.font=`${bold?700:400} ${size}px Sarabun,sans-serif`;g.textAlign=align;g.fillStyle="#111";g.fillText(t,x,y,max)};
-    let y=60;text(pool?"รายงานบัญชีรับ-จ่ายเงินห้อง":"หนังสือแจ้งยอดการชำระเงิน",W/2,y,28,true,"center");
+    let y=60;text(txt("title"),W/2,y,28,true,"center",W-80);
     if(o.org)text(o.org,W/2,y+=34,20,false,"center",W-120);
     text("วันที่ "+new Date().toLocaleDateString("th-TH",{day:"numeric",month:"long",year:"numeric"}),W-60,y+=38,18,false,"right");
-    text("เรื่อง",60,y+=36,18,true);text((pool?"รายงาน":"แจ้งยอดการชำระ ")+p.name,130,y,18,false,"left",W-190);
-    text("เรียน",60,y+=30,18,true);text("ครูที่ปรึกษา และสมาชิกในห้องทุกคน",130,y);
+    text("เรื่อง",60,y+=36,18,true);text(txt("subj"),130,y,18,false,"left",W-190);
+    text("เรียน",60,y+=30,18,true);text(txt("to"),130,y,18,false,"left",W-190);
     text("ขอแจ้งรายละเอียด"+(pool?"การรับ-จ่ายเงิน":"การชำระเงิน")+" ณ วันที่ข้างต้น ดังนี้",110,y+=36);
     text(`ยอดเงินคงเหลือ ${fm(m.all)} บาท (เงินสด ${fm(m.c)} บาท เงินในบัญชี ${fm(m.t)} บาท)`,60,y+=30,18,true,"left",W-120);
     [{k:"h",c:head},...rows,{k:"f",c:foot}].forEach((r,i)=>{let x=(W-TW)/2;const ry=top+i*30,strong=r.k==="h"||r.k==="f";
@@ -187,11 +192,12 @@ report=function(p){
       r.c.forEach((v,j)=>{g.strokeStyle="#333";g.strokeRect(x,ry,w[j],30);const left=j===1&&r.k!=="h";
         text(String(v??""),left?x+8:x+w[j]/2,ry+21,16,strong,left?"left":"center",w[j]-10);
         if(dark){g.fillStyle="#fff";g.fillText(String(v??""),left?x+8:x+w[j]/2,ry+21,w[j]-10)}x+=w[j]})});
-    text(note,60,end+32,17,false,"left",W-120);text("จึงเรียนมาเพื่อโปรดทราบ",110,end+66);
-    if(o.sign)[["tre","เหรัญญิก",W*.28],["tea","ครูที่ปรึกษา",W*.72]].forEach(([k,role_,x])=>{
+    text(note,60,end+32,17,false,"left",W-120);text(txt("end"),110,end+66,18,false,"left",W-170);
+    const sg=[o.s1&&["tre","เหรัญญิก"],o.s2&&["tea","ครูที่ปรึกษา"]].filter(Boolean);
+    sg.forEach(([k,title],i)=>{const x=sg.length===1?W*.68:W*(i?.72:.28);
       text("ลงชื่อ ....................................",x,end+150,18,false,"center");
       text("( "+(o[k]||"                              ")+" )",x,end+184,18,false,"center",W*.4);
-      text(role_,x,end+216,18,false,"center")});
+      text(title,x,end+216,18,false,"center")});
     box.querySelector("img").src=c.toDataURL("image/png");
   }
   box.oninput=e=>{const k=e.target.dataset.o;if(!k)return;o[k]=e.target.type==="checkbox"?e.target.checked:e.target.value;try{localStorage.setItem("repopt",JSON.stringify(o))}catch{}draw()};
