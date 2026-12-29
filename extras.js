@@ -276,7 +276,7 @@ window.importNames=id=>{
     freeze();p.members??=[];
     rows.forEach(([,n,name])=>{
       let s=D.students.find(o=>o.n===+n&&o.name===name);
-      if(!s){s={id:uid(),n:+n,name};D.students.push(s)}
+      if(!s){const old="s"+(+n);s={id:+n<=30&&!D.students.some(o=>o.id===old)?old:uid(),n:+n,name};D.students.push(s)}
       if(!p.members.includes(s.id))p.members.push(s.id);
     });
     box.remove();save();alert("เพิ่มแล้ว "+rows.length+" คน");
