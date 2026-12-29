@@ -53,10 +53,20 @@ function paint(){
   if(n?.text){const t=THEMES[n.theme]||THEMES.news;top+=`<div class="note" style="background:linear-gradient(135deg,${t[1]},${t[2]})"><small>${t[0]}</small><br>${esc(n.text)}</div>`}
   if(role&&reps.length)top+=`<details class="box" open><summary>🔴 แจ้งปัญหา ${reps.length} เรื่อง</summary>${reps.map(r=>`<div class="tx"><b>${esc(r.from)}</b>: ${esc(r.text)} <button data-x="done" data-id="${esc(r.id)}">✅ แก้แล้ว</button></div>`).join("")}</details>`;
   const s=D.students.find(o=>o.id===me);
-  if(s&&!role){
-    const owe=D.projects.filter(p=>!isPool(p)&&!p.archived).reduce((a,p)=>a+due(p,s),0);
-    top+=`<div class="box big" style="text-align:center">${avatar(s.id)}<h2 style="margin:4px">${esc(prof[s.id]?.nick||s.name)}</h2><small>${s.n}. ${esc(s.name)}</small><br><b style="font-size:1.4rem;color:${owe?"#c62839":"#177a4b"}">${owe?"🥺 ค้าง "+fm(owe)+" บาท":"🥳 จ่ายครบแล้ว"}</b><br>
-    <label><button data-x="photo">📷 ใส่รูป</button></label><button data-x="pet">🎲 สุ่มตัวการ์ตูน</button><button data-x="nick">✏️ ชื่อเล่น</button></div>`;
+  if(s){
+    let owe=0;const items=[];
+    D.projects.filter(p=>!isPool(p)&&!p.archived).forEach(p=>p.funds.forEach(f=>{
+      const x=p.pay[s.id]?.[f.id],v=val(x),d=x?.x?0:Math.max(0,f.amt-v);owe+=d;
+      const [bg,t]=x?.x?["#eee","➖ ยกเว้น"]:d?[v?"#fff0c2":"#ffe0e3",(v?"🟡 จ่ายแล้ว "+fm(v)+" · ":"🔴 ")+"ค้าง "+fm(d)]:["#dcf5e3","✅ ครบ"];
+      items.push(`<div style="display:flex;justify-content:space-between;gap:8px;background:${bg};border-radius:12px;padding:8px 10px;margin:5px 0;text-align:left"><span>${esc(f.name)}<br><small>${esc(p.name)}</small></span><b style="text-align:right">${t}</b></div>`);
+    }));
+    const dot=`<span style="position:absolute;right:-18px;top:-4px;background:${owe?"#e5383b":"#1f9d62"};color:#fff;border:3px solid #fff;border-radius:99px;padding:0 9px;font-weight:800">${owe?fm(owe):"✓"}</span>`;
+    top+=`<div class="box big" style="text-align:center;border:4px solid ${owe?"#e5383b":"#1f9d62"}!important">
+    <div style="position:relative;width:96px;margin:auto">${avatar(s.id)}${dot}</div>
+    <h2 style="margin:4px">${esc(prof[s.id]?.nick||s.name)}</h2><small>${s.n}. ${esc(s.name)}</small>
+    <div style="font-size:1.6rem;font-weight:800;color:${owe?"#c62839":"#177a4b"}">${owe?"ยังค้าง "+fm(owe)+" บาท":"🥳 จ่ายครบแล้ว"}</div>
+    ${items.join("")}
+    <button data-x="photo">📷 ใส่รูป</button><button data-x="pet">🎲 สุ่มตัวการ์ตูน</button><button data-x="nick">✏️ ชื่อเล่น</button></div>`;
     app.querySelector(".hero")?.remove();
   }
   app.insertAdjacentHTML("afterbegin",top);
@@ -134,42 +144,57 @@ if(inApp)document.addEventListener("click",e=>{
   if(e.target.closest("a[download]")){e.preventDefault();e.stopPropagation();needChrome()}
 },true);
 
+document.head.insertAdjacentHTML("beforeend",`<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">`);
 report=function(p){
   if(inApp)return needChrome();
-  let col={g:"#c8f2d4",y:"#ffefb0",r:"#ffc9cf"};
-  try{Object.assign(col,JSON.parse(localStorage.getItem("repcol")||"{}"))}catch{}
-  const m=sum(p),pool=isPool(p);let head,w,rows,foot,note="";
+  let o={g:"#c8f2d4",y:"#ffefb0",r:"#ffc9cf",org:"",tre:"",tea:"",sign:true,color:true};
+  try{Object.assign(o,JSON.parse(localStorage.getItem("repopt")||"{}"))}catch{}
+  const m=sum(p),pool=isPool(p);let head,w,rows,foot,note;
   if(pool){
-    let b=0,i=0,o=0;head=["วันที่","มาจาก / ไปไหน","เข้า","ออก","เก็บเป็น","คงเหลือ"];w=[100,300,90,90,90,100];
-    rows=txs(p).map(x=>{const inn=x.type==="in";inn?i+=+x.amt:o+=+x.amt;b+=inn?+x.amt:-x.amt;return{k:inn?"g":"r",c:[x.date,x.note,inn?fm(x.amt):"",inn?"":fm(x.amt),x.way==="t"?"บัญชี":"เงินสด",fm(b)]}});
-    foot=["","รวม",fm(i),fm(o),"",fm(b)];
+    let b=0,i=0,out=0;head=["วันที่","มาจาก / ไปไหน","รับ","จ่าย","เก็บเป็น","คงเหลือ"];w=[100,300,90,90,90,100];
+    rows=txs(p).map(x=>{const inn=x.type==="in";inn?i+=+x.amt:out+=+x.amt;b+=inn?+x.amt:-x.amt;return{k:inn?"g":"r",c:[x.date,x.note,inn?fm(x.amt):"",inn?"":fm(x.amt),x.way==="t"?"บัญชี":"เงินสด",fm(b)]}});
+    foot=["","รวม",fm(i),fm(out),"",fm(b)];note=`รับทั้งหมด ${fm(i)} บาท จ่ายออก ${fm(out)} บาท`;
   }else{
-    head=["เลขที่","ชื่อ-สกุล",...p.funds.map(f=>f.name+" ("+f.amt+")"),"จ่ายแล้ว","ค้าง"];w=[60,250,...p.funds.map(()=>150),90,80];
+    head=["เลขที่","ชื่อ-สกุล",...p.funds.map(f=>f.name+" ("+f.amt+")"),"จ่ายแล้ว","ค้าง"];w=[60,260,...p.funds.map(()=>150),90,80];
     let tp=0,td=0;const n={g:0,y:0,r:0};
     rows=students().map(s=>{const k=state(p,s),a=paid(p,s),d=due(p,s);tp+=a;td+=d;n[k]++;
       return{k,c:[s.n,s.name,...p.funds.map(f=>{const x=p.pay[s.id]?.[f.id];return x?.x?"ยกเว้น":val(x)+(x?.t&&x?.c?" ผสม":x?.t?" โอน":x?.c?" สด":"")}),a,d]}});
-    foot=["","รวมทั้งห้อง",...p.funds.map(f=>fm(students().reduce((a,s)=>a+val(p.pay[s.id]?.[f.id]),0))),fm(tp),fm(td)];
-    note=`จ่ายครบ ${n.g} คน · ไม่ครบ ${n.y} คน · ยังไม่จ่าย ${n.r} คน · ค้างรวม ${fm(td)} บาท`;
+    foot=["","รวมทั้งสิ้น",...p.funds.map(f=>fm(students().reduce((a,s)=>a+val(p.pay[s.id]?.[f.id]),0))),fm(tp),fm(td)];
+    note=`ชำระครบ ${n.g} คน ชำระบางส่วน ${n.y} คน ยังไม่ชำระ ${n.r} คน ยอดค้างรวม ${fm(td)} บาท`;
   }
-  const c=document.createElement("canvas"),W=w.reduce((a,b)=>a+b,40),H=rows.length*30+300;
+  const TW=w.reduce((a,b)=>a+b,0),W=Math.max(TW+120,900),c=document.createElement("canvas");
   const box=document.createElement("div");box.id="shot";
+  const inp=(k,t)=>`<input class="wide" data-o="${k}" placeholder="${t}" value="${esc(o[k])}" maxlength="60">`;
+  const chk=(k,t)=>`<label style="color:#fff;margin:8px;display:inline-block"><input type="checkbox" data-o="${k}" ${o[k]?"checked":""} style="width:22px;height:22px;vertical-align:middle"> ${t}</label>`;
   box.innerHTML=`<button data-a="close">✖ ปิด</button><button data-r="save">💾 บันทึกรูป</button><button data-r="share">📤 แชร์</button>
-  <div style="color:#fff;margin:8px">${[["g","จ่ายครบ / เข้า"],["y","ไม่ครบ"],["r","ยังไม่จ่าย / ออก"]].map(([k,t])=>`<label style="margin:6px;display:inline-block">${t} <input type="color" data-k="${k}" value="${esc(col[k])}" style="width:48px;height:36px;padding:2px;vertical-align:middle"></label>`).join("")}</div><img alt="รายงาน">`;
+  <div style="max-width:480px;margin:8px auto">${inp("org","ชื่อโรงเรียน / ห้อง (ไม่ใส่ก็ได้)")}${chk("sign","ช่องลงชื่อ")}${chk("color","สีตามสถานะ")}${inp("tre","ชื่อเหรัญญิก")}${inp("tea","ชื่อครูที่ปรึกษา")}
+  <div style="color:#fff">${[["g","ครบ"],["y","ไม่ครบ"],["r","ยังไม่จ่าย"]].map(([k,t])=>`<label style="margin:6px">${t} <input type="color" data-o="${k}" value="${esc(o[k])}" style="width:44px;height:34px;padding:2px;vertical-align:middle"></label>`).join("")}</div></div><img alt="รายงาน">`;
   function draw(){
-    c.width=W;c.height=H;const g=c.getContext("2d");
-    const line=(t,y,f="16px sans-serif",color="#222")=>{g.font=f;g.fillStyle=color;g.fillText(t,20,y,W-40)};
+    const top=o.org?330:300,end=top+(rows.length+2)*30,H=end+(o.sign?280:110);
+    c.width=W*2;c.height=H*2;const g=c.getContext("2d");g.scale(2,2);
     g.fillStyle="#fff";g.fillRect(0,0,W,H);
-    line("รายงาน: "+p.name,38,"bold 24px sans-serif","#14532d");line("ณ "+new Date().toLocaleString("th-TH"),64);
-    line(`เก็บได้คงเหลือ ${fm(m.all)} บาท (เงินสด ${fm(m.c)} / บัญชี ${fm(m.t)})`,90,"bold 18px sans-serif");line(note,116);
-    [{k:"h",c:head},...rows,{k:"f",c:foot}].forEach((r,i)=>{let x=20;const y=130+i*30;
-      g.fillStyle=r.k==="h"||r.k==="f"?"#dbe4ff":col[r.k];g.fillRect(20,y,W-40,30);
-      g.font=(r.k==="h"||r.k==="f"?"bold ":"")+"16px sans-serif";
-      r.c.forEach((v,j)=>{g.strokeStyle="#777";g.strokeRect(x,y,w[j],30);const d=parseInt((col[r.k]||"#ffffff").slice(1),16);
-        g.fillStyle=(d>>16)*.3+(d>>8&255)*.59+(d&255)*.11<130?"#fff":"#111";g.fillText(String(v??""),x+6,y+21,w[j]-10);x+=w[j]})});
-    line("ลงชื่อ ........................ เหรัญญิก          ลงชื่อ ........................ ครูที่ปรึกษา",H-50);
+    const text=(t,x,y,size=18,bold,align="left",max)=>{g.font=`${bold?700:400} ${size}px Sarabun,sans-serif`;g.textAlign=align;g.fillStyle="#111";g.fillText(t,x,y,max)};
+    let y=60;text(pool?"รายงานบัญชีรับ-จ่ายเงินห้อง":"หนังสือแจ้งยอดการชำระเงิน",W/2,y,28,true,"center");
+    if(o.org)text(o.org,W/2,y+=34,20,false,"center",W-120);
+    text("วันที่ "+new Date().toLocaleDateString("th-TH",{day:"numeric",month:"long",year:"numeric"}),W-60,y+=38,18,false,"right");
+    text("เรื่อง",60,y+=36,18,true);text((pool?"รายงาน":"แจ้งยอดการชำระ ")+p.name,130,y,18,false,"left",W-190);
+    text("เรียน",60,y+=30,18,true);text("ครูที่ปรึกษา และสมาชิกในห้องทุกคน",130,y);
+    text("ขอแจ้งรายละเอียด"+(pool?"การรับ-จ่ายเงิน":"การชำระเงิน")+" ณ วันที่ข้างต้น ดังนี้",110,y+=36);
+    text(`ยอดเงินคงเหลือ ${fm(m.all)} บาท (เงินสด ${fm(m.c)} บาท เงินในบัญชี ${fm(m.t)} บาท)`,60,y+=30,18,true,"left",W-120);
+    [{k:"h",c:head},...rows,{k:"f",c:foot}].forEach((r,i)=>{let x=(W-TW)/2;const ry=top+i*30,strong=r.k==="h"||r.k==="f";
+      const bg=strong?"#e8e8e8":o.color?o[r.k]:"#ffffff";g.fillStyle=bg;g.fillRect(x,ry,TW,30);
+      const d=parseInt(bg.slice(1),16),dark=(d>>16)*.3+(d>>8&255)*.59+(d&255)*.11<130;
+      r.c.forEach((v,j)=>{g.strokeStyle="#333";g.strokeRect(x,ry,w[j],30);const left=j===1&&r.k!=="h";
+        text(String(v??""),left?x+8:x+w[j]/2,ry+21,16,strong,left?"left":"center",w[j]-10);
+        if(dark){g.fillStyle="#fff";g.fillText(String(v??""),left?x+8:x+w[j]/2,ry+21,w[j]-10)}x+=w[j]})});
+    text(note,60,end+32,17,false,"left",W-120);text("จึงเรียนมาเพื่อโปรดทราบ",110,end+66);
+    if(o.sign)[["tre","เหรัญญิก",W*.28],["tea","ครูที่ปรึกษา",W*.72]].forEach(([k,role_,x])=>{
+      text("ลงชื่อ ....................................",x,end+150,18,false,"center");
+      text("( "+(o[k]||"                              ")+" )",x,end+184,18,false,"center",W*.4);
+      text(role_,x,end+216,18,false,"center")});
     box.querySelector("img").src=c.toDataURL("image/png");
   }
-  box.oninput=e=>{const k=e.target.dataset.k;if(!k)return;col[k]=e.target.value;try{localStorage.setItem("repcol",JSON.stringify(col))}catch{}draw()};
+  box.oninput=e=>{const k=e.target.dataset.o;if(!k)return;o[k]=e.target.type==="checkbox"?e.target.checked:e.target.value;try{localStorage.setItem("repopt",JSON.stringify(o))}catch{}draw()};
   box.onclick=e=>{
     const a=e.target.dataset.r;if(!a)return;
     c.toBlob(b=>{
@@ -179,6 +204,7 @@ report=function(p){
     });
   };
   document.body.appendChild(box);draw();
+  document.fonts?.load("700 18px Sarabun","ก").then(draw).catch(()=>{});
 };
 render();
 })();
