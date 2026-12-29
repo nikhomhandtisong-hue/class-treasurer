@@ -340,5 +340,25 @@ document.addEventListener("click",e=>{
   if(a==="cashadd"&&role)cashFile.click();
   if(a==="cashdel"&&role&&confirm("ลบรูปนี้?"))cashCol.doc(e.target.dataset.id).delete();
 });
+function ghosts(p){
+  const have=new Set(D.students.map(s=>s.id));let c=0,t=0;
+  const ids=Object.keys(p.pay||{}).filter(id=>!have.has(id));
+  ids.forEach(id=>Object.values(p.pay[id]).forEach(x=>{c+=x.c||0;t+=x.t||0}));
+  return{ids,c,t,have};
+}
+window.onAppRender(()=>{
+  const sel=document.getElementById("proj"),p=D&&current();if(!sel||!p||isPool(p)||role!=="m")return;
+  const g=ghosts(p);if(!(g.c+g.t))return;
+  sel.insertAdjacentHTML("afterend",`<div class="box" style="border:4px solid #e5383b!important">⚠️ มียอดของชื่อที่ถูกลบไปแล้วค้างอยู่ <b>${fm(g.c+g.t)} บาท</b> (สด ${fm(g.c)} / โอน ${fm(g.t)})<br><button class="wide main" data-x="ghost">🧹 ล้างยอดนี้</button></div>`);
+});
+document.addEventListener("click",e=>{
+  if(e.target.dataset.x!=="ghost"||role!=="m")return;
+  const p=current(),g=ghosts(p);
+  if(!live)return alert("รอข้อมูลอัปเดตก่อน");
+  if(!confirm("ลบยอด "+fm(g.c+g.t)+" บาท ของชื่อที่ถูกลบแล้ว? (สำรองข้อมูลไว้ก่อน)"))return;
+  g.ids.forEach(id=>delete p.pay[id]);
+  if(p.members)p.members=p.members.filter(id=>g.have.has(id));
+  save();
+});
 render();
 })();
