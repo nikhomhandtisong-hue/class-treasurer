@@ -256,5 +256,33 @@ addEventListener("click",e=>{
   if(hint)hint.innerHTML='<p style="color:#6d35d4;font-weight:700;text-align:center">👆 พิมพ์ชื่อของคุณก่อน แล้วจะดูรายละเอียดได้</p>';
   sfx("open");
 },true);
+let tools=false;
+document.head.insertAdjacentHTML("beforeend",`<style>
+.mg{display:block;width:100%;margin:8px 0!important;padding:13px;font-size:1.15rem;color:#fff;border:0;background:#6d35d4;box-shadow:0 5px 0 #4a2196}
+.mg.open{background:#177a4b;box-shadow:0 5px 0 #0e5232}.mg b{display:inline-block}.mg.open b{animation:spin2 3s linear infinite}
+.mgbox{border:3px solid #177a4b!important}.mgbox h4{margin:10px 0 4px}
+</style>`);
+window.onAppRender(()=>{
+  const app=document.getElementById("app");
+  if(!tools)app.querySelectorAll('[data-a="rename"],[data-a="delstu"]').forEach(x=>x.style.display="none");
+  const sel=document.getElementById("proj"),p=D&&current();if(!sel||!p||!role)return;
+  const boxOf=s=>app.querySelector(s)?.closest(".box");
+  const own=boxOf('[data-x="members"],[data-x="delproj"]'),gen=boxOf('[data-a="newp"]'),note=boxOf('[data-x="card"]'),pin=app.querySelector('[data-a="pin"]');
+  if(!own&&!gen&&!pin)return;
+  const panel=document.createElement("div");panel.className="box mgbox slide";panel.hidden=!tools;
+  panel.innerHTML='<h4 class="t1"></h4><div class="a"></div><h4 class="t2">🌐 ของทั้งเว็บ</h4><div class="b"></div>';
+  panel.querySelector(".t1").textContent="📁 เฉพาะโปรเจกต์ “"+p.name+"”";
+  const a=panel.querySelector(".a"),b=panel.querySelector(".b");
+  if(pin)a.appendChild(pin);
+  own?.querySelectorAll("button").forEach(x=>a.appendChild(x));
+  gen?.querySelectorAll("button").forEach(x=>(["newf","editf","arch","addstu"].includes(x.dataset.a)?a:b).appendChild(x));
+  note?.querySelectorAll("button").forEach(x=>b.appendChild(x));
+  [own,gen,note].forEach(x=>x?.remove());
+  if(!b.children.length)panel.querySelector(".t2").remove();
+  const btn=document.createElement("button");btn.className="mg"+(tools?" open":"");
+  btn.innerHTML="<b>⚙️</b> จัดการ · "+(tools?"เปิดอยู่ ▲":"ปิดอยู่ ▼");
+  btn.onclick=()=>{tools=!tools;sfx("open");render()};
+  sel.after(btn,panel);
+});
 render();
 })();
