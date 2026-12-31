@@ -12,6 +12,11 @@ document.head.insertAdjacentHTML("beforeend",`<style>
 .gold:after{content:"";position:absolute;top:0;bottom:0;width:60px;left:-90px;background:linear-gradient(90deg,#0000,#fff4,#0000);transform:skewX(-18deg);animation:shine 4s infinite;pointer-events:none}
 @keyframes shine{55%,100%{left:130%}}
 .back{position:sticky;top:6px;z-index:35;width:100%;background:#ffd54a!important;color:#222}
+.hello{margin:-14px -14px 0;padding:22px 14px 14px;text-align:center;color:#fff;border-radius:22px 22px 0 0;background:linear-gradient(135deg,#6d35d4,#e0457b)}
+.hello span{display:inline-block;font-size:3.6rem;animation:wave 1.6s ease-in-out infinite;transform-origin:70% 80%}.hello h2{margin:4px 0;font-size:1.8rem}
+@keyframes wave{20%,60%{transform:rotate(18deg)}40%,80%{transform:rotate(-8deg)}}
+.ghost+.hint+.main{font-size:1.2rem;border-radius:99px;padding:13px;border:0;background:linear-gradient(90deg,#6d35d4,#e0457b)}
+.ghost input{border:2px solid #cbb8f5;border-radius:99px;text-align:left}
 .ghost{position:relative}.ghost span{font-size:1.1rem;position:absolute;left:16px;top:13px;opacity:.4;pointer-events:none;white-space:nowrap;overflow:hidden;max-width:88%}
 .ghost input{width:100%;background:transparent!important;position:relative;font-size:1.1rem;padding:12px 15px;margin:0}
 </style>`);
@@ -29,7 +34,7 @@ function ask(s){
 }
 function login(input){
   const box=input.closest(".box");
-  box.innerHTML=`<h2>👋 คุณคือใคร?</h2><p style="white-space:pre-wrap">${esc(D.loginText||"พิมพ์ชื่อหรือเลขที่ของตัวเอง เช่น นาย นิคม หาดไธสง แล้วกดยืนยัน")}</p>
+  box.innerHTML=`<div class="hello"><span>👋</span><h2>${esc(D.loginTitle||"คุณคือใคร?")}</h2></div><p style="white-space:pre-wrap;text-align:center">${esc(D.loginText||"พิมพ์ชื่อหรือเลขที่ของตัวเอง เช่น นาย นิคม หาดไธสง แล้วกดยืนยัน")}</p>
   <div class="ghost"><span></span><input id="name" autocomplete="off" enterkeyhint="go" placeholder="พิมพ์ชื่อของคุณ"></div><div class="hint"></div><button class="wide main">ยืนยัน ➜</button><div id="found" hidden></div>`;
   const inp=box.querySelector("#name"),ghost=box.querySelector("span"),hint=box.querySelector(".hint");
   const update=()=>{
