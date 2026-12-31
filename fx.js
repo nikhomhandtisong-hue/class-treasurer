@@ -63,7 +63,7 @@ function editor(title,value,done){
 }
 function badge(){
   const btn=document.getElementById("rfab");
-  const n=role?all.filter(r=>(r.status||"new")==="new").length:myList().filter(r=>r.status&&r.status!=="new").length;
+  const n=role?all.filter(r=>r.status!=="done").length:myList().filter(r=>r.status&&r.status!=="new").length;
   btn.innerHTML=`${role?"📬 เรื่องแจ้ง":"🚨 แจ้ง"}${n?`<i>${n}</i>`:""}`;
   if(role&&seen>=0&&n>seen)sfx("ping");
   if(role)seen=n;
@@ -90,7 +90,7 @@ const fab=document.createElement("button");fab.id="rfab";document.body.appendChi
 window.onAppRender(()=>{
   if(D.repopt&&!document.getElementById("shot"))put("repopt",D.repopt);
   watch();
-  if(role&&!stop)stop=col.onSnapshot(q=>{all=q.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>b.at-a.at);badge();paint()},()=>{});
+  if(role&&!stop)stop=col.onSnapshot(q=>{all=q.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>b.at-a.at);badge();paint()},()=>{stop=null;setTimeout(render,5000)});
   if(!role&&stop){stop();stop=null;all=[];seen=-1}
   const app=document.getElementById("app");
   app.querySelector('[data-x="done"]')?.closest("details")?.remove();
@@ -118,6 +118,80 @@ document.addEventListener("click",e=>{
   }
   if(a==="topics"&&role==="m")editor("หัวข้อปัญหา (บรรทัดละหัวข้อ)",topics().join("\n"),v=>D.topics=v.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,15));
   if(a==="login"&&role==="m")editor("ข้อความใต้ “คุณคือใคร?”",D.loginText||"พิมพ์ชื่อหรือเลขที่ของตัวเอง เช่น นาย นิคม หาดไธสง แล้วกดยืนยัน",v=>D.loginText=v.slice(0,300));
+});
+const gear=document.createElement("button");gear.textContent="⚙️";gear.setAttribute("aria-label","ตั้งค่า");
+gear.style.cssText="position:absolute;top:8px;right:8px;z-index:32;width:58px;height:58px;border-radius:50%;font-size:1.6rem;background:#ffd54a;border:2px solid #fff;box-shadow:0 4px 12px #0008";
+document.body.appendChild(gear);
+const oldHelp=()=>[...document.body.children].find(x=>x.tagName==="BUTTON"&&x.textContent.includes("คู่มือ"));
+function settings(adminOpen){
+  sheet?.remove();sheet=document.createElement("div");sheet.className="sheet";
+  const in_=!!(me||role);
+  sheet.innerHTML=`<div class="box"><div style="text-align:right"><button data-g="x">✖</button></div><h3>⚙️ ตั้งค่า ${role==="m"?"· 👑 ผู้จัดการ":role?"· 🧝 ผู้ดูแล":""}</h3>
+  <button class="wide" data-g="help">📖 คู่มือการใช้งาน</button><button class="wide" data-g="admin">🔑 เข้าระบบแอดมิน ${adminOpen?"▲":"▼"}</button>
+  ${adminOpen?'<div class="slide" style="padding:0 18px"><button class="wide" data-g="m">👑 ผู้จัดการ</button><button class="wide" data-g="s">🧝 ผู้ดูแล</button></div>':""}
+  ${role==="m"?'<button class="wide" data-g="pws">🔐 เปลี่ยนรหัสผู้ดูแล</button><button class="wide" data-g="pwm">🔐 เปลี่ยนรหัสผู้จัดการ</button>':""}
+  ${in_?'<button class="wide" data-g="out" style="color:#c62839">🚪 ออกจากระบบ</button>':""}</div>`;
+  sheet.onclick=e=>{if(e.target===sheet)close()};
+  document.body.appendChild(sheet);
+}
+gear.onclick=()=>{settings(false);sfx("open")};
+function changePassword(email,label){
+  form("เปลี่ยนรหัส"+label,[["รหัสเดิมของ"+label,"password"],["รหัสใหม่ (6 ตัวขึ้นไป)","password"],["พิมพ์รหัสใหม่อีกครั้ง","password"]],async(old,a,b)=>{
+    if(a!==b||a.length<6){sfx("error");return alert("รหัสใหม่ไม่ตรงกัน หรือสั้นกว่า 6 ตัว")}
+    const app2=firebase.apps?.find(x=>x.name==="pw")||firebase.initializeApp(firebase.app().options,"pw"),auth2=app2.auth();
+    try{
+      await auth2.setPersistence(firebase.auth.Auth.Persistence.NONE);
+      const u=await auth2.signInWithEmailAndPassword(email,old);await u.user.updatePassword(a);await auth2.signOut();
+      sfx("ok");alert("เปลี่ยนรหัส"+label+"แล้ว ✅");
+    }catch{sfx("error");alert("เปลี่ยนไม่สำเร็จ ตรวจรหัสเดิมและอินเทอร์เน็ต")}
+  });
+}
+document.addEventListener("click",e=>{
+  if(e.target.closest(".big .av"))return document.querySelector('.big [data-x="photo"]')?.click();
+  if(e.target.closest(".big h2"))return document.querySelector('.big [data-x="nick"]')?.click();
+  const b=e.target.closest("[data-g]");if(!b)return;const a=b.dataset.g;
+  if(a==="admin")return settings(!b.textContent.includes("▲"));
+  close();
+  if(a==="help")oldHelp()?.click();
+  if(a==="m"||a==="s")form("เข้าระบบ"+(a==="m"?"ผู้จัดการ":"ผู้ดูแล"),[["รหัส","password"]],pw=>auth.signInWithEmailAndPassword(a==="m"?"treasurer@class.app":"staff@class.app",pw).then(()=>sfx("ok")).catch(()=>{sfx("error");alert("รหัสไม่ถูก หรือเน็ตมีปัญหา")}));
+  if(a==="pws"&&role==="m")changePassword("staff@class.app","ผู้ดูแล");
+  if(a==="pwm"&&role==="m")changePassword("treasurer@class.app","ผู้จัดการ");
+  if(a==="out"){if(role)auth.signOut();me="";store.set("me","");render();scrollTo(0,0)}
+});
+window.onAppRender(()=>{
+  const h=oldHelp();if(h)h.style.display="none";
+  const app=document.getElementById("app");
+  app.querySelectorAll(':scope>.box').forEach(x=>{if(x.querySelector(':scope>[data-a="admin"],:scope>[data-a="logout"]'))x.style.display="none"});
+  app.querySelectorAll('.big [data-x="photo"],.big [data-x="nick"]').forEach(x=>x.style.display="none");
+  app.querySelector(".big h2")?.insertAdjacentHTML("beforeend",' <small style="opacity:.5">✏️</small>');
+  app.querySelector(".big .av")?.insertAdjacentHTML("afterend",'<div style="font-size:.8rem;opacity:.6">📷 แตะรูปเพื่อเปลี่ยน</div>');
+});
+const u=new URLSearchParams(location.search).get("u");
+if(u&&/^[\w-]{1,30}$/.test(u)){me=u;store.set("me",u);history.replaceState(null,"",location.pathname)}
+let leaving=false;
+document.addEventListener("click",e=>{
+  const a=e.target.closest('a[href^="intent://"],a[href^="googlechromes://"]');if(!a)return;
+  leaving=true;setTimeout(()=>leaving=false,2000);
+  if(me)a.setAttribute("href",a.getAttribute("href").replace(/^([^?#]+)(\?[^#]*)?/,(m,base)=>base+"?u="+encodeURIComponent(me)));
+},true);
+addEventListener("beforeunload",e=>{if(!leaving){e.preventDefault();e.returnValue=""}});
+const load=document.createElement("div");
+load.style.cssText="position:fixed;inset:0;z-index:90;background:#100c26;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px";
+load.innerHTML='<div style="font-size:5rem;animation:spin2 1.4s linear infinite">🕒</div><h2></h2><p></p><button style="display:none">ดูข้อมูลเก่าก่อน</button>';
+document.head.insertAdjacentHTML("beforeend","<style>@keyframes spin2{to{transform:rotate(360deg)}}#net{display:none!important}</style>");
+document.body.appendChild(load);
+load.querySelector("button").onclick=()=>load.remove();
+const born=Date.now(),tick=setInterval(()=>{
+  if(live||!load.isConnected){load.remove();return clearInterval(tick)}
+  const s=Math.round((Date.now()-born)/1000);
+  load.querySelector("h2").textContent=s<4?"กำลังโหลดข้อมูล…":s<10?"ช้า… 🐢":"ช้ามากกก 😵";
+  load.querySelector("p").textContent=s+" วินาที";
+  if(s>=8&&D)load.querySelector("button").style.display="";
+},300);
+window.onAppRender(()=>{
+  const bar=[...document.body.children].find(x=>x.tagName==="A"&&x.textContent.includes("Chrome"));
+  const top=(bar?bar.offsetHeight:0)+8+"px";
+  gear.style.top=top;const on=document.querySelector("#app .onl");if(on)on.style.top=top;
 });
 render();
 })();
