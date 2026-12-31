@@ -29,11 +29,11 @@ function ask(s){
 }
 function login(input){
   const box=input.closest(".box");
-  box.innerHTML=`<h2>👋 คุณคือใคร?</h2><p>พิมพ์ชื่อหรือเลขที่ของตัวเอง เช่น <b>นาย นิคม หาดไธสง</b> แล้วกดยืนยัน</p>
+  box.innerHTML=`<h2>👋 คุณคือใคร?</h2><p style="white-space:pre-wrap">${esc(D.loginText||"พิมพ์ชื่อหรือเลขที่ของตัวเอง เช่น นาย นิคม หาดไธสง แล้วกดยืนยัน")}</p>
   <div class="ghost"><span></span><input id="name" autocomplete="off" enterkeyhint="go" placeholder="พิมพ์ชื่อของคุณ"></div><div class="hint"></div><button class="wide main">ยืนยัน ➜</button><div id="found" hidden></div>`;
   const inp=box.querySelector("#name"),ghost=box.querySelector("span"),hint=box.querySelector(".hint");
   const update=()=>{
-    typed=inp.value;const list=matches(typed);
+    box.querySelector(".ghost").classList.remove("bad","shake");typed=inp.value;const list=matches(typed);
     if(!list.includes(guess))guess=list[Math.random()*list.length|0]||null;
     const exact=guess&&guess.name.startsWith(typed);
     inp.placeholder=typed?"":"พิมพ์ชื่อของคุณ";
@@ -41,7 +41,12 @@ function login(input){
     hint.innerHTML=!typed?"":!guess?"<p>ไม่พบชื่อนี้ ลองพิมพ์ใหม่</p>":`<p style="opacity:.7">${list.length>1?"มี "+list.length+" คนที่ตรง เช่น":"หมายถึง"}</p>${[guess,...list.filter(s=>s!==guess)].slice(0,4).map(s=>`<button data-id="${esc(s.id)}">${s.n}. ${esc(s.name)}</button>`).join("")}`;
     hint.querySelectorAll("button").forEach(b=>b.onclick=()=>ask(D.students.find(s=>s.id===b.dataset.id)));
   };
-  const go=()=>guess?ask(guess):alert("พิมพ์ชื่อของคุณก่อนนะ");
+  const go=()=>{
+    if(guess)return ask(guess);
+    const w=box.querySelector(".ghost");w.classList.remove("shake");void w.offsetWidth;w.classList.add("shake","bad");
+    hint.innerHTML=`<p style="color:#c62839;font-weight:700">⚠️ ${typed.trim()?"ไม่พบชื่อนี้ ลองตรวจตัวสะกดอีกครั้ง":"ยังไม่ได้พิมพ์ชื่อเลย"}</p>`;
+    window.sfx?.("error");navigator.vibrate?.(150);
+  };
   inp.oninput=update;inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();inp.blur();go()}};
   box.querySelector(".main").onclick=go;
   inp.value=typed;update();
