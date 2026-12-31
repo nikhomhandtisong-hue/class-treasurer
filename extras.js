@@ -87,13 +87,13 @@ file.onchange=async()=>{
   c.width=c.height=160;c.getContext("2d").drawImage(i,(i.width-z)/2,(i.height-z)/2,z,z,0,0,160,160);
   setProfile({img:c.toDataURL("image/jpeg",.8)});file.value="";
 };
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
   const a=e.target.dataset.x;if(!a)return;
   if(a==="online"){showOn=!showOn;render()}
   if(a==="photo")file.click();
   if(a==="pet")setProfile({img:PETS[Math.random()*PETS.length|0]});
   if(a==="nick")form("ตั้งชื่อเล่น",[["ชื่อเล่น","text",prof[me]?.nick||""]],n=>setProfile({nick:n.slice(0,20)}));
-  if(a==="done"&&role&&confirm("ปิดเรื่องนี้?"))reports.doc(e.target.dataset.id).delete();
+  if(a==="done"&&role&&await ask("ปิดเรื่องนี้?"))reports.doc(e.target.dataset.id).delete();
   if(a==="card"&&role==="m")form("การ์ดประกาศ",[["ธีม",Object.entries(THEMES).map(([k,v])=>[k,v[0]])],["ข้อความ (ใส่ - เพื่อปิดประกาศ)","text",D.card?.text||""]],(theme,text)=>{D.card={theme,text:text==="-"?"":text};save()});
 });
 
@@ -155,7 +155,7 @@ function needChrome(){
   const box=document.createElement("div");
   box.style.cssText="position:fixed;inset:0;z-index:999;background:#100c26f5;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center";
   box.innerHTML=`<h2>📥 บันทึกรูปต้องเปิดใน Chrome</h2><a href="${link}" style="background:#ffd54a;color:#222;padding:16px 28px;border-radius:16px;font-size:1.3rem;font-weight:800;text-decoration:none">👉 เปิดใน Chrome</a><button>📋 คัดลอกลิงก์</button><p>ถ้ากดแล้วไม่ไป ให้กด ⋯ มุมขวาบน<br>แล้วเลือกเปิดในเบราว์เซอร์ภายนอก</p><small>แตะตรงนี้เพื่อปิด</small>`;
-  box.querySelector("button").onclick=()=>navigator.clipboard.writeText("https://"+url).then(()=>alert("คัดลอกแล้ว นำไปวางใน Chrome")).catch(()=>prompt("ก๊อปลิงก์นี้","https://"+url));
+  box.querySelector("button").onclick=()=>navigator.clipboard.writeText("https://"+url).then(()=>alert("คัดลอกแล้ว นำไปวางใน Chrome")).catch(()=>alert("ก๊อปลิงก์นี้:\nhttps://"+url));
   box.querySelector("small").onclick=()=>box.remove();
   document.body.appendChild(box);
 }
@@ -282,9 +282,10 @@ window.importNames=id=>{
     box.remove();save();alert("เพิ่มแล้ว "+rows.length+" คน");
   };
 };
-window.removeMember=(id,sid)=>{
-  const p=projectById(id);if(!p||role!=="m")return;
-  if(!confirm("เอาคนนี้ออกจากโปรเจกต์ “"+p.name+"” ?"+(hasPaid(p,sid)?"\nยอดที่จ่ายในโปรเจกต์นี้จะถูกลบด้วย":"")))return;
+window.removeMember=async(id,sid)=>{
+  let p=projectById(id);if(!p||role!=="m")return;
+  if(!await ask("เอาคนนี้ออกจากโปรเจกต์ “"+p.name+"” ?"+(hasPaid(p,sid)?"\nยอดที่จ่ายในโปรเจกต์นี้จะถูกลบด้วย":"")))return;
+  p=projectById(id);if(!p)return;
   freeze();p.members=p.members.filter(x=>x!==sid);delete p.pay[sid];save();
 };
 function pickMembers(p){
@@ -302,10 +303,12 @@ function pickMembers(p){
     if(lost.length)alert("มี "+lost.length+" คนที่จ่ายเงินแล้ว จึงยังคงไว้ในรายชื่อ");
   };
 }
-function deleteProject(p){
-  if(!confirm("ลบโปรเจกต์ “"+p.name+"” ? ยอดเงินของโปรเจกต์นี้จะหายจากยอดรวม"))return;
-  if(prompt("พิมพ์คำว่า ลบ เพื่อยืนยัน")?.trim()!=="ลบ")return;
+async function deleteProject(p){
+  const id=p.id;
+  if(!await ask("ลบโปรเจกต์ “"+p.name+"” ? ยอดเงินของโปรเจกต์นี้จะหายจากยอดรวม"))return;
+  if((await askText("พิมพ์คำว่า ลบ เพื่อยืนยัน"))?.trim()!=="ลบ")return;
   if(!live)return alert("รอข้อมูลอัปเดตก่อน");
+  p=D.projects.find(o=>o.id===id);if(!p)return;
   const first=D.projects[0]?.id;
   D.ledger.forEach(l=>{if(!l.pid)l.pid=first});
   D.ledger=D.ledger.filter(l=>l.pid!==p.id);D.pools=D.pools.filter(x=>x.pid!==p.id);
@@ -316,7 +319,7 @@ function deleteProject(p){
 const cashFile=document.createElement("input");cashFile.type="file";cashFile.accept="image/*";
 cashFile.onchange=async()=>{
   const p=current();if(!cashFile.files[0]||!p)return;
-  const note=prompt("เขียนกำกับรูป เช่น เงินสด 2,100 บาท");
+  const note=await askText("เขียนกำกับรูป เช่น เงินสด 2,100 บาท");
   if(note!==null){
     const i=await createImageBitmap(cashFile.files[0]),z=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement("canvas");
     c.width=i.width*z;c.height=i.height*z;c.getContext("2d").drawImage(i,0,0,c.width,c.height);
@@ -332,13 +335,13 @@ function projectTools(){
   sel.insertAdjacentHTML("afterend",h);
 }
 window.onAppRender(projectTools);
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
   const a=e.target.dataset.x,p=D&&current();if(!a||!p)return;
   if(a==="members"&&role==="m")pickMembers(p);
   if(a==="import")importNames(p.id);
   if(a==="delproj"&&role==="m")deleteProject(p);
   if(a==="cashadd"&&role)cashFile.click();
-  if(a==="cashdel"&&role&&confirm("ลบรูปนี้?"))cashCol.doc(e.target.dataset.id).delete();
+  if(a==="cashdel"&&role&&await ask("ลบรูปนี้?"))cashCol.doc(e.target.dataset.id).delete();
 });
 function ghosts(p){
   const have=new Set(D.students.map(s=>s.id));let c=0,t=0;
@@ -351,11 +354,12 @@ window.onAppRender(()=>{
   const g=ghosts(p);if(!(g.c+g.t))return;
   sel.insertAdjacentHTML("afterend",`<div class="box" style="border:4px solid #e5383b!important">⚠️ มียอดของชื่อที่ถูกลบไปแล้วค้างอยู่ <b>${fm(g.c+g.t)} บาท</b> (สด ${fm(g.c)} / โอน ${fm(g.t)})<br><button class="wide main" data-x="ghost">🧹 ล้างยอดนี้</button></div>`);
 });
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
   if(e.target.dataset.x!=="ghost"||role!=="m")return;
-  const p=current(),g=ghosts(p);
+  let p=current(),g=ghosts(p);const gid=p.id;
   if(!live)return alert("รอข้อมูลอัปเดตก่อน");
-  if(!confirm("ลบยอด "+fm(g.c+g.t)+" บาท ของชื่อที่ถูกลบแล้ว? (สำรองข้อมูลไว้ก่อน)"))return;
+  if(!await ask("ลบยอด "+fm(g.c+g.t)+" บาท ของชื่อที่ถูกลบแล้ว? (สำรองข้อมูลไว้ก่อน)"))return;
+  p=D.projects.find(o=>o.id===gid);if(!p)return;g=ghosts(p);
   g.ids.forEach(id=>delete p.pay[id]);
   if(p.members)p.members=p.members.filter(id=>g.have.has(id));
   save();
