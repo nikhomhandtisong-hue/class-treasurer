@@ -169,7 +169,7 @@ document.addEventListener("click",e=>{
   if(a==="admin")return settings(!b.textContent.includes("▲"));
   close();
   if(a==="help")oldHelp()?.click();
-  if(a==="m"||a==="s")form("เข้าระบบ"+(a==="m"?"ผู้จัดการ":"ผู้ดูแล"),[["รหัส","password"]],pw=>auth.signInWithEmailAndPassword(a==="m"?"treasurer@class.app":"staff@class.app",pw).then(()=>sfx("ok")).catch(()=>{sfx("error");alert("รหัสไม่ถูก หรือเน็ตมีปัญหา")}));
+  if(a==="m"||a==="s")loginBox(a);
   if(a==="reload")confirmReload();
   if(a==="text"&&role==="m")editLogin();
   if(a==="pws"&&role==="m")changePassword("staff@class.app","ผู้ดูแล");
@@ -211,5 +211,40 @@ window.onAppRender(()=>{
   const top=(bar?bar.offsetHeight:0)+8+"px";
   gear.style.top=top;const on=document.querySelector("#app .onl");if(on)on.style.top=top;
 });
+window.alert=msg=>{
+  const good=/✅|แล้ว/.test(msg)&&!/ไม่/.test(msg),w=document.createElement("div");
+  w.style.cssText="position:fixed;inset:0;z-index:100;background:#000a;display:flex;align-items:center;justify-content:center;padding:22px;animation:fade .25s";
+  w.innerHTML=`<div class="box" style="max-width:360px;width:100%;text-align:center;animation:pop .35s"><div style="font-size:3.4rem">${good?"🎉":"💡"}</div><p style="font-size:1.15rem;font-weight:700;white-space:pre-wrap"></p><button class="wide main">ตกลง</button></div>`;
+  w.querySelector("p").textContent=msg;w.querySelector("button").onclick=()=>w.remove();
+  document.body.appendChild(w);
+};
+function loginBox(kind){
+  const name=kind==="m"?"ผู้จัดการ":"ผู้ดูแล",s=card(`<div style="text-align:center"><div style="font-size:3.4rem">${kind==="m"?"👑":"🧝"}</div><h2>เข้าระบบ${name}</h2></div>
+  <div class="ghost"><input type="password" inputmode="numeric" autocomplete="off" placeholder="ใส่รหัส" style="width:100%"></div><p style="color:#c62839;font-weight:700;text-align:center;min-height:1.6em"></p><button class="wide main">เข้าสู่ระบบ</button><button class="wide">ยกเลิก</button>`);
+  const wrap=s.querySelector(".ghost"),inp=s.querySelector("input"),msg=s.querySelector("p"),[ok,no]=s.querySelectorAll("button");
+  const fail=t=>{wrap.classList.remove("shake");void wrap.offsetWidth;wrap.classList.add("shake","bad");msg.textContent="⚠️ "+t;ok.disabled=false;inp.value="";inp.focus();sfx("error")};
+  const go=()=>{
+    if(!inp.value)return fail("ยังไม่ได้ใส่รหัส");
+    ok.disabled=true;msg.textContent="⏳ กำลังตรวจรหัส…";
+    auth.signInWithEmailAndPassword(kind==="m"?"treasurer@class.app":"staff@class.app",inp.value)
+      .then(()=>{sfx("ok");close()})
+      .catch(e=>fail(e.code==="auth/network-request-failed"?"เน็ตมีปัญหา ลองใหม่อีกครั้ง":e.code==="auth/too-many-requests"?"ลองผิดหลายครั้งเกินไป รอสักครู่":"รหัสไม่ถูก ใส่ใหม่อีกครั้ง"));
+  };
+  ok.onclick=go;no.onclick=close;
+  inp.oninput=()=>{wrap.classList.remove("bad","shake");msg.textContent=""};
+  inp.onkeydown=e=>{if(e.key==="Enter")go()};
+  inp.focus();
+}
+addEventListener("click",e=>{
+  const input=document.getElementById("name");
+  if(!e.target.closest('[data-a="see"]')||me||role||!input)return;
+  e.stopImmediatePropagation();
+  input.closest(".box").scrollIntoView({behavior:"smooth",block:"center"});
+  input.focus({preventScroll:true});
+  const wrap=input.parentElement,hint=wrap.nextElementSibling;
+  wrap.classList.remove("shake");void wrap.offsetWidth;wrap.classList.add("shake");
+  if(hint)hint.innerHTML='<p style="color:#6d35d4;font-weight:700;text-align:center">👆 พิมพ์ชื่อของคุณก่อน แล้วจะดูรายละเอียดได้</p>';
+  sfx("open");
+},true);
 render();
 })();
