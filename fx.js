@@ -98,7 +98,7 @@ window.onAppRender(()=>{
   if(host&&!role&&list.length)host.insertAdjacentHTML("beforeend",`<div style="margin-top:8px">${list.slice(0,3).map(r=>`<div>${chip(r)} ${esc(r.topic||r.text)}</div>`).join("")}</div>`);
   badge();
 });
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-r]");if(!b)return;const a=b.dataset.r,id=b.dataset.id;
   if(a==="close")close();
   if(a==="mute"){mute=!mute;put("mute",mute);paint()}
@@ -112,7 +112,7 @@ document.addEventListener("click",e=>{
     }).catch(()=>{b.disabled=false;sfx("error");alert("ส่งไม่สำเร็จ เช็ก Rules")});
   }
   if((a==="ack"||a==="done")&&role)col.doc(id).update({status:a}).then(()=>sfx("ok")).catch(()=>alert("บันทึกไม่สำเร็จ เช็ก Rules"));
-  if(a==="del"&&confirm("ลบเรื่องนี้?")){
+  if(a==="del"&&await ask("ลบเรื่องนี้?")){
     if(role)col.doc(id).delete();
     else col.doc(id).update({hidden:true}).catch(()=>alert("ลบไม่ได้ เช็ก Rules"));
   }
@@ -211,13 +211,23 @@ window.onAppRender(()=>{
   const top=(bar?bar.offsetHeight:0)+8+"px";
   gear.style.top=top;const on=document.querySelector("#app .onl");if(on)on.style.top=top;
 });
-window.alert=msg=>{
-  const good=/✅|แล้ว/.test(msg)&&!/ไม่/.test(msg),w=document.createElement("div");
-  w.style.cssText="position:fixed;inset:0;z-index:100;background:#000a;display:flex;align-items:center;justify-content:center;padding:22px;animation:fade .25s";
-  w.innerHTML=`<div class="box" style="max-width:360px;width:100%;text-align:center;animation:pop .35s"><div style="font-size:3.4rem">${good?"🎉":"💡"}</div><p style="font-size:1.15rem;font-weight:700;white-space:pre-wrap"></p><button class="wide main">ตกลง</button></div>`;
-  w.querySelector("p").textContent=msg;w.querySelector("button").onclick=()=>w.remove();
-  document.body.appendChild(w);
-};
+function popup(msg,{icon="💡",input=false,cancel=false}={}){
+  return new Promise(res=>{
+    const d=document.createElement("dialog");
+    d.style.cssText="border:0;border-radius:24px;padding:20px;width:min(90vw,360px);background:var(--card,#fffdf5);color:#24322b;text-align:center;animation:pop .35s";
+    d.innerHTML=`<div style="font-size:3.4rem">${icon}</div><p style="font-size:1.15rem;font-weight:700;white-space:pre-wrap"></p>${input?'<input class="wide" style="width:100%">':""}<button class="wide main" style="width:100%">ตกลง</button>${cancel?'<button class="wide" style="width:100%">ยกเลิก</button>':""}`;
+    d.querySelector("p").textContent=msg;
+    const[ok,no]=d.querySelectorAll("button"),inp=d.querySelector("input");
+    const end=v=>{d.close();d.remove();res(v)};
+    ok.onclick=()=>end(input?inp.value:true);if(no)no.onclick=()=>end(input?null:false);
+    if(inp)inp.onkeydown=e=>{if(e.key==="Enter")ok.click()};
+    d.oncancel=e=>{e.preventDefault();end(input?null:!cancel)};
+    document.body.appendChild(d);d.showModal();sfx("open");
+  });
+}
+window.alert=msg=>{popup(msg,{icon:/✅|แล้ว/.test(msg)&&!/ไม่/.test(msg)?"🎉":"💡"})};
+window.ask=msg=>popup(msg,{icon:/ลบ|ล้าง/.test(msg)?"🗑️":"🤔",cancel:true});
+window.askText=msg=>popup(msg,{icon:"✏️",input:true,cancel:true});
 function loginBox(kind){
   const name=kind==="m"?"ผู้จัดการ":"ผู้ดูแล",s=card(`<div style="text-align:center"><div style="font-size:3.4rem">${kind==="m"?"👑":"🧝"}</div><h2>เข้าระบบ${name}</h2></div>
   <div class="ghost"><input type="password" inputmode="numeric" autocomplete="off" placeholder="ใส่รหัส" style="width:100%"></div><p style="color:#c62839;font-weight:700;text-align:center;min-height:1.6em"></p><button class="wide main">เข้าสู่ระบบ</button><button class="wide">ยกเลิก</button>`);
