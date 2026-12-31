@@ -225,7 +225,7 @@ function report(p) {
   });
 }
 
-document.addEventListener("click", e => {
+document.addEventListener("click", async e => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const { a, p: pi, s: si, f: fi } = b.dataset;
@@ -246,7 +246,7 @@ document.addEventListener("click", e => {
     else if (v < f.amt) m[fi] = { c: (r.c || 0) + f.amt - v, t: r.t || 0 };
     else if (r.c && !r.t) m[fi] = { c: 0, t: v };
     else if (!r.c) m[fi] = { c: 0, t: 0, x: true };
-    else { if (!confirm("ล้างยอดผสมช่องนี้?")) return; m[fi] = { c: 0, t: 0 }; }
+    else { if (!await ask("ล้างยอดผสมช่องนี้?")) return; const now = D.projects.find(o => o.id === p.id); if (!now) return; (now.pay[si] ??= {})[fi] = { c: 0, t: 0 }; }
     return save();
   }
   if (a === "type") {
@@ -260,7 +260,7 @@ document.addEventListener("click", e => {
       save();
     });
   }
-  if (a === "deltx") { if (confirm("ลบรายการนี้?")) { D.pools = D.pools.filter(x => x.id !== si); save(); } return; }
+  if (a === "deltx") { if (await ask("ลบรายการนี้?")) { D.pools = D.pools.filter(x => x.id !== si); save(); } return; }
   if (role !== "m") return;
   if (a === "adj_in" || a === "adj_out") {
     return form(a === "adj_in" ? "ปรับยอดเพิ่ม (ผู้จัดการ)" : "ปรับยอดลด (ผู้จัดการ)", [["จำนวนบาท", "number"], WAY, ["เหตุผล (เช่น สำรองจ่าย/แก้ยอด)", "text"]], (amt, way, note) => {
@@ -269,7 +269,7 @@ document.addEventListener("click", e => {
       save();
     });
   }
-  if (a === "deladj") { if (confirm("ลบรายการปรับยอดนี้?")) { D.ledger = (D.ledger || []).filter(l => l.id !== si); save(); } return; }
+  if (a === "deladj") { if (await ask("ลบรายการปรับยอดนี้?")) { D.ledger = (D.ledger || []).filter(l => l.id !== si); save(); } return; }
   if (a === "pin") { D.pinnedId = D.pinnedId === p.id ? "" : p.id; save(); }
   else if (a === "newp" || a === "newpool") form("ชื่อโปรเจกต์", [["ชื่อ", "text"]], n => { pid = uid(); D.projects.push({ id: pid, name: n, funds: [], pay: {}, ...(a === "newpool" ? { kind: "pool" } : { members: [] }) }); save(); if (a === "newp") setTimeout(() => window.importNames(pid), 100); });
   else if (a === "newf") { if (!isPool(p)) form("เพิ่มกองใน " + p.name, [["ชื่อกอง", "text"], ["คนละกี่บาท", "number"]], (name, amt) => { p.funds.push({ id: uid(), name, amt: +amt }); save(); }); }
