@@ -1,0 +1,123 @@
+(()=>{
+const col=firebase.firestore().collection("reports");
+const DEF=["ฉันจ่ายแล้วนะ","ยอดของฉันผิด","โอนแล้วยังไม่ขึ้น","ปัญหาอื่น ๆ"];
+const ST={new:["📨 ส่งเรื่องแล้ว","#e8e8ef"],ack:["🟡 รับเรื่องแล้ว","#ffe78a"],done:["🟢 เสร็จสิ้น","#bff0ce"]};
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let all=[],mine=[],who="",unsub=null,stop=null,sheet=null,mute=get("mute",false),ac=null,seen=-1,last="";
+document.head.insertAdjacentHTML("beforeend",`<style>
+#fab{display:none!important}
+#rfab{position:fixed;right:12px;bottom:14px;z-index:45;background:#e5383b;color:#fff;border:2px solid #fff;border-radius:99px;box-shadow:0 4px 14px #0008;padding:12px 18px}
+#rfab i{position:absolute;top:-10px;right:-4px;min-width:26px;height:26px;border-radius:99px;background:#ffd54a;color:#222;font-style:normal;font-weight:800;animation:beat 1.2s infinite}
+@keyframes beat{50%{transform:scale(1.25)}}
+button{transition:transform .18s cubic-bezier(.3,2,.6,1),filter .2s}button:active{transform:scale(.9)!important;filter:brightness(1.15)}
+.note{animation:pop .5s,float 3.5s ease-in-out .5s infinite}@keyframes float{50%{transform:translateY(-5px)}}
+.big .av{animation:float 3s ease-in-out infinite}
+.sheet{position:fixed;inset:0;z-index:58;background:#000a;display:flex;align-items:flex-end;justify-content:center;animation:fade .3s}
+.sheet>div{width:100%;max-width:520px;max-height:85vh;overflow:auto;margin:0;border-radius:26px 26px 0 0!important;animation:up .45s cubic-bezier(.2,1.2,.4,1)}
+@keyframes up{from{transform:translateY(100%)}}@keyframes fade{from{opacity:0}}
+.ghost.shake{animation:shake .45s}.ghost.bad input{border:3px solid #e5383b!important;background:#ffe3e5!important}
+@keyframes shake{20%,60%{transform:translateX(-12px)}40%,80%{transform:translateX(12px)}}
+.chip{display:inline-block;border-radius:99px;padding:2px 10px;font-size:.85rem;font-weight:700;color:#222}
+</style>`);
+window.sfx=(kind="tap")=>{
+  if(mute)return;
+  try{
+    ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+    ({tap:[660],open:[440,660,880],ok:[523,659,784,1047],error:[220,160],ping:[988,1319]})[kind].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.08;
+      o.type=kind==="error"?"square":"sine";o.frequency.value=f;
+      g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);
+      o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.15);
+    });
+  }catch{}
+};
+document.addEventListener("click",e=>{if(e.target.closest("button,summary"))sfx()},true);
+const topics=()=>D?.topics?.length?D.topics:DEF;
+const chip=r=>{const[t,c]=ST[r.status]||ST.new;return`<span class="chip" style="background:${c}">${t}</span>`};
+const myList=()=>mine.filter(r=>!r.hidden).sort((a,b)=>b.at-a.at);
+const item=(r,admin)=>`<div class="tx">${chip(r)} <b>${esc(r.topic||"")}</b><br>${admin?"👤 "+esc(r.from)+": ":""}${esc(r.text||"")}<br><small>${new Date(r.at).toLocaleString("th-TH")}</small>
+${admin&&r.status!=="done"?`<br>${r.status!=="ack"?`<button data-r="ack" data-id="${esc(r.id)}">🟡 รับเรื่อง</button>`:""}<button data-r="done" data-id="${esc(r.id)}">🟢 เสร็จสิ้น</button>`:""}
+${r.status==="done"?`<br><button data-r="del" data-id="${esc(r.id)}">🗑️ ลบ</button>`:""}</div>`;
+function paint(){
+  if(!sheet||!D)return;
+  const body=sheet.firstElementChild,head=`<div style="text-align:right"><button data-r="mute">${mute?"🔇":"🔊"}</button><button data-r="close">✖</button></div>`;
+  if(role){
+    const open=all.filter(r=>r.status!=="done"),done=all.filter(r=>r.status==="done");
+    body.innerHTML=head+`<h3>📬 เรื่องที่เพื่อนแจ้ง (${open.length})</h3>${open.map(r=>item(r,1)).join("")||"<p>ไม่มีเรื่องค้าง 🎉</p>"}<details><summary>📚 ประวัติที่เสร็จแล้ว (${done.length})</summary>${done.map(r=>item(r,1)).join("")}</details>${role==="m"?'<hr><button data-r="topics">⚙️ แก้หัวข้อปัญหา</button><button data-r="login">✏️ แก้ข้อความ “คุณคือใคร”</button>':""}`;
+  }else{
+    body.innerHTML=head+`<h3>🚨 แจ้งปัญหา</h3><input class="wide" id="rn" maxlength="40" placeholder="ชื่อของคุณ" value="${esc(D.students.find(s=>s.id===me)?.name||"")}">
+    <select class="wide" id="rt">${topics().map(t=>`<option>${esc(t)}</option>`).join("")}</select>
+    <textarea class="wide" id="rx" rows="3" maxlength="200" placeholder="รายละเอียดเพิ่มเติม"></textarea><button class="wide main" data-r="send">📨 ส่งเรื่อง</button>
+    <h3>📚 ประวัติของฉัน</h3>${myList().map(r=>item(r)).join("")||"<p>ยังไม่เคยแจ้ง</p>"}`;
+  }
+}
+function show(){
+  sheet?.remove();sheet=document.createElement("div");sheet.className="sheet";sheet.innerHTML='<div class="box"></div>';
+  sheet.onclick=e=>{if(e.target===sheet)close()};
+  document.body.appendChild(sheet);paint();sfx("open");
+}
+const close=()=>{sheet?.remove();sheet=null};
+function editor(title,value,done){
+  sheet.firstElementChild.innerHTML=`<h3>${title}</h3><textarea class="wide" rows="7">${esc(value)}</textarea><button class="wide main">บันทึก</button>`;
+  const box=sheet.firstElementChild;box.querySelector("button").onclick=()=>{if(!live)return alert("รอข้อมูลอัปเดตก่อน");done(box.querySelector("textarea").value.trim());save();sfx("ok");close()};
+}
+function badge(){
+  const btn=document.getElementById("rfab");
+  const n=role?all.filter(r=>(r.status||"new")==="new").length:myList().filter(r=>r.status&&r.status!=="new").length;
+  btn.innerHTML=`${role?"📬 เรื่องแจ้ง":"🚨 แจ้ง"}${n?`<i>${n}</i>`:""}`;
+  if(role&&seen>=0&&n>seen)sfx("ping");
+  if(role)seen=n;
+}
+const changed=()=>{badge();const s=JSON.stringify(myList().map(r=>[r.id,r.status]));if(s!==last){last=s;render()}if(!document.activeElement?.matches("#rn,#rx,.sheet textarea"))paint()};
+function watch(){
+  if(!D||who===me)return;
+  unsub?.();unsub=null;who=me;mine=[];last="[]";
+  if(!me)return;
+  let first=true;
+  unsub=col.where("sid","==",me).onSnapshot(q=>{
+    const old=Object.fromEntries(mine.map(r=>[r.id,r.status]));
+    mine=q.docs.map(d=>({id:d.id,...d.data()}));
+    if(!first&&mine.some(r=>old[r.id]&&old[r.id]!==r.status))sfx("ping");
+    first=false;changed();
+  },()=>{});
+}
+let t=0;
+document.addEventListener("input",e=>{
+  if(!e.target.dataset.o||!role)return;
+  clearTimeout(t);t=setTimeout(()=>{const v=get("repopt",null);if(v&&live){D.repopt=v;save()}},1500);
+});
+const fab=document.createElement("button");fab.id="rfab";document.body.appendChild(fab);fab.onclick=show;
+window.onAppRender(()=>{
+  if(D.repopt&&!document.getElementById("shot"))put("repopt",D.repopt);
+  watch();
+  if(role&&!stop)stop=col.onSnapshot(q=>{all=q.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>b.at-a.at);badge();paint()},()=>{});
+  if(!role&&stop){stop();stop=null;all=[];seen=-1}
+  const app=document.getElementById("app");
+  app.querySelector('[data-x="done"]')?.closest("details")?.remove();
+  const host=app.querySelector(":scope>.big"),list=myList();
+  if(host&&!role&&list.length)host.insertAdjacentHTML("beforeend",`<div style="margin-top:8px">${list.slice(0,3).map(r=>`<div>${chip(r)} ${esc(r.topic||r.text)}</div>`).join("")}</div>`);
+  badge();
+});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-r]");if(!b)return;const a=b.dataset.r,id=b.dataset.id;
+  if(a==="close")close();
+  if(a==="mute"){mute=!mute;put("mute",mute);paint()}
+  if(a==="send"){
+    const from=document.getElementById("rn").value.trim(),topic=document.getElementById("rt").value,text=document.getElementById("rx").value.trim();
+    if(!from){sfx("error");return alert("ใส่ชื่อก่อนนะ")}
+    b.disabled=true;
+    col.add({from,topic:topic.slice(0,60),text,sid:me||"",status:"new",at:Date.now()}).then(()=>{
+      sfx("ok");close();
+      const t=document.createElement("div");t.className="box sheet";t.style.cssText="align-items:center;font-size:1.6rem;color:#fff;pointer-events:none";t.textContent="✅ ส่งเรื่องแล้ว";document.body.appendChild(t);setTimeout(()=>t.remove(),1500);
+    }).catch(()=>{b.disabled=false;sfx("error");alert("ส่งไม่สำเร็จ เช็ก Rules")});
+  }
+  if((a==="ack"||a==="done")&&role)col.doc(id).update({status:a}).then(()=>sfx("ok")).catch(()=>alert("บันทึกไม่สำเร็จ เช็ก Rules"));
+  if(a==="del"&&confirm("ลบเรื่องนี้?")){
+    if(role)col.doc(id).delete();
+    else col.doc(id).update({hidden:true}).catch(()=>alert("ลบไม่ได้ เช็ก Rules"));
+  }
+  if(a==="topics"&&role==="m")editor("หัวข้อปัญหา (บรรทัดละหัวข้อ)",topics().join("\n"),v=>D.topics=v.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,15));
+  if(a==="login"&&role==="m")editor("ข้อความใต้ “คุณคือใคร?”",D.loginText||"พิมพ์ชื่อหรือเลขที่ของตัวเอง เช่น นาย นิคม หาดไธสง แล้วกดยืนยัน",v=>D.loginText=v.slice(0,300));
+});
+render();
+})();
