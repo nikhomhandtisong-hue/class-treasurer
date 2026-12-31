@@ -129,12 +129,28 @@ function settings(adminOpen){
   sheet.innerHTML=`<div class="box"><div style="text-align:right"><button data-g="x">✖</button></div><h3>⚙️ ตั้งค่า ${role==="m"?"· 👑 ผู้จัดการ":role?"· 🧝 ผู้ดูแล":""}</h3>
   <button class="wide" data-g="help">📖 คู่มือการใช้งาน</button><button class="wide" data-g="admin">🔑 เข้าระบบแอดมิน ${adminOpen?"▲":"▼"}</button>
   ${adminOpen?'<div class="slide" style="padding:0 18px"><button class="wide" data-g="m">👑 ผู้จัดการ</button><button class="wide" data-g="s">🧝 ผู้ดูแล</button></div>':""}
-  ${role==="m"?'<button class="wide" data-g="pws">🔐 เปลี่ยนรหัสผู้ดูแล</button><button class="wide" data-g="pwm">🔐 เปลี่ยนรหัสผู้จัดการ</button>':""}
+  <button class="wide" data-g="reload">🔄 รีเฟรชหน้าเว็บ</button>
+  ${role==="m"?'<button class="wide" data-g="text">✏️ แก้หน้า “คุณคือใคร”</button><button class="wide" data-g="pws">🔐 เปลี่ยนรหัสผู้ดูแล</button><button class="wide" data-g="pwm">🔐 เปลี่ยนรหัสผู้จัดการ</button>':""}
   ${in_?'<button class="wide" data-g="out" style="color:#c62839">🚪 ออกจากระบบ</button>':""}</div>`;
   sheet.onclick=e=>{if(e.target===sheet)close()};
   document.body.appendChild(sheet);
 }
 gear.onclick=()=>{settings(false);sfx("open")};
+function card(html){
+  close();sheet=document.createElement("div");sheet.className="sheet";sheet.innerHTML='<div class="box">'+html+'</div>';
+  document.body.appendChild(sheet);sfx("open");return sheet;
+}
+function confirmReload(){
+  const s=card('<div style="text-align:center"><div style="font-size:4rem">🔄</div><h2>โหลดหน้าใหม่ไหม?</h2><p>ข้อความที่ยังพิมพ์ค้างอยู่จะหายไป</p><button class="wide main">โหลดใหม่เลย</button><button class="wide">อยู่หน้านี้ต่อ</button></div>');
+  const[yes,no]=s.querySelectorAll("button");yes.onclick=()=>location.reload();no.onclick=close;
+}
+function editLogin(){
+  const s=card('<h3>✏️ หน้า “คุณคือใคร”</h3><label>หัวข้อ<input class="wide" maxlength="50"></label><label>คำอธิบาย<textarea class="wide" rows="5" maxlength="300"></textarea></label><button class="wide main">บันทึก</button><button class="wide">ยกเลิก</button>');
+  const t=s.querySelector("input"),d=s.querySelector("textarea"),[ok,no]=s.querySelectorAll("button");
+  t.value=D.loginTitle||"คุณคือใคร?";d.value=D.loginText||"พิมพ์ชื่อหรือเลขที่ของตัวเอง เช่น นาย นิคม หาดไธสง แล้วกดยืนยัน";
+  no.onclick=close;
+  ok.onclick=()=>{if(!live)return alert("รอข้อมูลอัปเดตก่อน");D.loginTitle=t.value.trim();D.loginText=d.value.trim();save();sfx("ok");close()};
+}
 function changePassword(email,label){
   form("เปลี่ยนรหัส"+label,[["รหัสเดิมของ"+label,"password"],["รหัสใหม่ (6 ตัวขึ้นไป)","password"],["พิมพ์รหัสใหม่อีกครั้ง","password"]],async(old,a,b)=>{
     if(a!==b||a.length<6){sfx("error");return alert("รหัสใหม่ไม่ตรงกัน หรือสั้นกว่า 6 ตัว")}
@@ -154,6 +170,8 @@ document.addEventListener("click",e=>{
   close();
   if(a==="help")oldHelp()?.click();
   if(a==="m"||a==="s")form("เข้าระบบ"+(a==="m"?"ผู้จัดการ":"ผู้ดูแล"),[["รหัส","password"]],pw=>auth.signInWithEmailAndPassword(a==="m"?"treasurer@class.app":"staff@class.app",pw).then(()=>sfx("ok")).catch(()=>{sfx("error");alert("รหัสไม่ถูก หรือเน็ตมีปัญหา")}));
+  if(a==="reload")confirmReload();
+  if(a==="text"&&role==="m")editLogin();
   if(a==="pws"&&role==="m")changePassword("staff@class.app","ผู้ดูแล");
   if(a==="pwm"&&role==="m")changePassword("treasurer@class.app","ผู้จัดการ");
   if(a==="out"){if(role)auth.signOut();me="";store.set("me","");render();scrollTo(0,0)}
@@ -174,7 +192,7 @@ document.addEventListener("click",e=>{
   leaving=true;setTimeout(()=>leaving=false,2000);
   if(me)a.setAttribute("href",a.getAttribute("href").replace(/^([^?#]+)(\?[^#]*)?/,(m,base)=>base+"?u="+encodeURIComponent(me)));
 },true);
-addEventListener("beforeunload",e=>{if(!leaving){e.preventDefault();e.returnValue=""}});
+document.head.insertAdjacentHTML("beforeend","<style>html,body{overscroll-behavior-y:contain}</style>");
 const load=document.createElement("div");
 load.style.cssText="position:fixed;inset:0;z-index:90;background:#100c26;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px";
 load.innerHTML='<div style="font-size:5rem;animation:spin2 1.4s linear infinite">🕒</div><h2></h2><p></p><button style="display:none">ดูข้อมูลเก่าก่อน</button>';
