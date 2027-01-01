@@ -1,0 +1,3 @@
+/* เปลี่ยนธีมที่นี่ */
+:root{--t-bg1:#2b1b6b;--t-bg2:#0d0a24;--t-a:#7c4dff;--t-b:#ff5fa2;--t-bar:#1b1440}
+body{background:radial-gradient(circle at 50% -10%,var(--t-bg1),var(--t-bg2) 65%) fixed!important}
