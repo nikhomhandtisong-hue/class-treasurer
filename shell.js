@@ -62,7 +62,42 @@ function paintCards(){
 }
 deck.onSnapshot(q=>{cards=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);if(tab==="card")paintCards()},()=>{});
 
+const GEAR='<svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" style="pointer-events:none;display:block"><circle cx="16" cy="16" r="11" stroke-width="5" stroke-dasharray="4.32 4.32"/><circle cx="16" cy="16" r="7.5" stroke-width="4"/></svg>';
+document.head.insertAdjacentHTML("beforeend",`<style>
+[aria-label="ตั้งค่า"]{display:flex!important;align-items:center;justify-content:center;padding:0!important;color:#4a2196}[aria-label="ตั้งค่า"] svg{transition:transform .4s}
+body:has(.sheet [data-g]) [aria-label="ตั้งค่า"] svg,.mg.open b svg{animation:spin2 2.5s linear infinite}
+.mg b{animation:none!important;vertical-align:middle}.mg b svg{width:24px;height:24px}
+.swipe{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:6px 0}
+.swipe .gold{flex:0 0 90%;scroll-snap-align:center;margin:0;opacity:.55;transform:scale(.95);transition:.3s}.swipe .gold.on{opacity:1;transform:none}
+.dots{text-align:center;color:#fff;margin:4px 0 8px}.dots i{display:inline-block;width:9px;height:9px;margin:0 4px;border-radius:99px;background:#fff5;transition:.3s}.dots i.on{width:26px;background:#ffd54a}
+</style>`);
+const gear=document.querySelector('[aria-label="ตั้งค่า"]');if(gear)gear.innerHTML=GEAR;
+function money(p,on){
+  const m=sum(p);let need=0,left=0,done=0,total=0;
+  if(!isPool(p))roster(p).forEach(s=>{total++;p.funds.forEach(f=>{if(!p.pay[s.id]?.[f.id]?.x)need+=f.amt});const d=due(p,s);left+=d;if(p.funds.length&&!d)done++});
+  const pc=need?Math.floor((need-left)*100/need):0;
+  return`<div class="gold ${on?"on":""}">${isPool(p)?"🏦":"📁"} <b>${esc(p.name)}</b><div class="num">${fm(m.all)} <small style="font-size:1.4rem">บาท</small></div>
+  ${need?`<span class="pct">${pc===100?"ครบแล้ว 🎉":"เก็บได้ "+pc+"%"}</span><div class="track"><i style="width:${pc}%"></i></div><p style="margin:4px 0 10px">👥 ครบ ${done}/${total} คน · ⏳ ค้าง <b style="color:#ffb3b8;font-size:1.25rem">${fm(left)}</b> บาท</p>`:""}
+  <div class="duo"><div>💵 เงินสด<br><b style="font-size:1.4rem">${fm(m.c)}</b></div><div>📲 ในบัญชี<br><b style="font-size:1.4rem">${fm(m.t)}</b></div></div></div>`;
+}
+function swipe(all,p){
+  const list=D.projects,at=list.indexOf(p);if(at<0)return;
+  all.querySelector("summary").insertAdjacentHTML("afterend",`<div class="swipe">${list.map(o=>money(o,o===p)).join("")}</div><div class="dots">${list.map((o,i)=>`<i class="${i===at?"on":""}"></i>`).join("")}<br><small>👈 ปัดเพื่อเปลี่ยนโปรเจกต์ 👉</small></div>`);
+  const row=all.querySelector(".swipe"),cardsIn=[...row.children];
+  const mid=c=>c.offsetLeft-row.offsetLeft-(row.clientWidth-c.clientWidth)/2;
+  requestAnimationFrame(()=>{
+    row.style.scrollSnapType="none";row.scrollLeft=mid(cardsIn[at]);row.style.scrollSnapType="";
+    let t;row.onscroll=()=>{clearTimeout(t);t=setTimeout(()=>{
+      if(!row.isConnected)return;
+      const dist=cardsIn.map(c=>Math.abs(mid(c)-row.scrollLeft)),i=dist.indexOf(Math.min(...dist));
+      if(i!==at&&list[i]){pid=list[i].id;q="";flt="all";window.sfx?.("tap");render()}
+    },160)};
+  });
+  const view=[...all.querySelectorAll(":scope>.box")].find(x=>x.querySelector('[data-a="shot"]'));
+  while(view&&view.firstChild&&view.firstChild.nodeName!=="BUTTON")view.firstChild.remove();
+}
 window.onAppRender(()=>{
+  const mg=document.querySelector(".mg b");if(mg)mg.innerHTML=GEAR;
   if(!D)return;const app=document.getElementById("app");listen();
   av.innerHTML=who(me)?app.querySelector(".big .av")?.outerHTML||av.innerHTML:"🙂";
   const own=tab==="home"||tab==="proj";app.style.display=own?"":"none";pg.style.display=own?"none":"";
@@ -78,7 +113,7 @@ window.onAppRender(()=>{
   });
   if(tab==="proj"&&all){
     all.open=true;const p=current();
-    all.querySelector("summary").insertAdjacentHTML("afterend",`<div class="chips2">${D.projects.map(o=>`<button data-proj="${esc(o.id)}" class="${o===p?"on":""}">${o.archived?"📦":isPool(o)?"🏦":"📁"} ${esc(o.name)}</button>`).join("")}</div>`);
+    swipe(all,p);
   }
   if(tab==="home"&&who(me)){
     const a=D.account||{};
