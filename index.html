@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>🎆 Happy New Year | เงินห้องของเรา</title>
-  <meta property="og:title" content="🎆 Happy New Year | เงินห้องของเรา">
+  <title>💰 เงินห้องของเรา</title>
+  <meta property="og:title" content="💰 เงินห้องของเรา">
   <meta property="og:description" content="เช็กยอดเงินห้องได้ที่นี่ ✨">
   <link rel="stylesheet" href="theme.css">
   <style>
@@ -16,8 +16,8 @@
 </head>
 <body>
   <header>
-    <h1>🎆 Happy New Year 2027 🥂</h1>
-    Wishing you joy, luck and success! ✨
+    <h1 id="htitle">💰 เงินห้องของเรา</h1>
+    <span id="hsub">เช็กยอดเงินห้องได้ที่นี่ ✨</span>
   </header>
   <main id="app">⏳ Loading…</main>
 
@@ -25,10 +25,33 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="app.js?v=20"></script>
-  <script src="extras.js?v=20"></script>
+  <script src="extras.js?v=21"></script>
   <script src="ui.js?v=3"></script>
   <script src="fx.js?v=8"></script>
   <script src="plus.js?v=1"></script>
-  <script src="shell.js?v=2"></script>
+  <script src="shell.js?v=3"></script>
+  <script>
+  // ธีมวันสำคัญ: "เดือน-วัน": [หัวข้อ, ข้อความ, อีโมจิที่ตกลงมา] แสดงเฉพาะวันนั้น เพิ่มหรือแก้ได้
+  (()=>{
+    const NY=["🎆 สวัสดีปีใหม่","ขอให้มีความสุขตลอดปี ✨","🎆✨🎉⭐"];
+    const DAYS={
+      "12-31":NY,"1-1":NY,
+      "1-16":["🙏 วันครู","ขอบคุณคุณครูทุกท่าน","🌸🙏📚✨"],
+      "2-14":["💘 วันวาเลนไทน์","ส่งความรักให้เพื่อนทั้งห้อง","💘💗🌹✨"],
+      "4-13":["💦 สุขสันต์วันสงกรานต์","เล่นน้ำให้สนุกและปลอดภัย","💦🌼🔫✨"],
+      "4-14":["💦 สุขสันต์วันสงกรานต์","เล่นน้ำให้สนุกและปลอดภัย","💦🌼🔫✨"],
+      "4-15":["💦 สุขสันต์วันสงกรานต์","เล่นน้ำให้สนุกและปลอดภัย","💦🌼🔫✨"],
+      "8-12":["💙 วันแม่แห่งชาติ","อย่าลืมบอกรักแม่นะ","💙🤍🌼✨"],
+      "12-5":["💛 วันพ่อแห่งชาติ","อย่าลืมบอกรักพ่อนะ","💛🌼✨⭐"]
+    };
+    const now=new Date(),h=DAYS[(now.getMonth()+1)+"-"+now.getDate()];
+    const load=document.querySelector("#load h2");if(load)load.textContent="⏳ กำลังโหลดข้อมูล";
+    const fall=document.querySelectorAll(".snow");
+    if(!h)return fall.forEach(x=>x.remove());
+    document.getElementById("htitle").textContent=h[0];
+    document.getElementById("hsub").textContent=h[1];
+    const icons=[...h[2]];fall.forEach((x,i)=>x.textContent=icons[i%icons.length]);
+  })();
+  </script>
 </body>
 </html>
