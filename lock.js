@@ -11,8 +11,10 @@ const label=id=>{const s=stu(id);return s?s.n+". "+s.name:id};
 const el=(tag,cls,html="")=>{const x=document.createElement(tag);x.className=cls;x.innerHTML=html;return x};
 document.head.insertAdjacentHTML("beforeend",`<style>#lock,#boss{position:fixed;inset:0;z-index:9999;overflow:auto;padding:24px 16px;background:#150f33;color:#222}
 #lock>div,#boss>div{max-width:360px;margin:auto;background:#fffdf6;border-radius:24px;padding:20px;text-align:center}
-#lock input,#boss select{width:100%;box-sizing:border-box;margin:6px 0;padding:12px;font-size:1.2rem;text-align:center;border-radius:12px;border:1px solid #bbb}
+#lock input,#boss input{width:100%;box-sizing:border-box;margin:6px 0;padding:12px;font-size:1.2rem;text-align:center;border-radius:12px;border:1px solid #bbb}
 #lock button,#boss button{margin:6px 4px}</style>`);
+const VER="5"; // เพิ่มเลขนี้ทุกครั้งที่อัปเดตเว็บ
+document.body.appendChild(el("div","","เวอร์ชัน "+VER)).style.cssText="position:fixed;right:8px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:10000;font:11px sans-serif;color:#fff;background:#0008;padding:2px 8px;border-radius:99px;pointer-events:none";
 const lock=el("div","");lock.id="lock";
 const panel=el("div","");panel.id="boss";
 
@@ -77,13 +79,19 @@ async function openPanel(){
     log=q.docs.map(d=>{const x=d.data();return`<div>${esc(label(x.sid))} <small>${x.at?x.at.toDate().toLocaleString("th-TH",{dateStyle:"short",timeStyle:"short"}):""}</small></div>`}).join("")||"ยังไม่มี";
   }catch{log="โหลดไม่ได้ ตรวจว่า Publish กฎใหม่แล้ว"}
   panel.innerHTML=`<div><button data-b="x">✖ ปิด</button><h3>🙋 คำขอรหัสใหม่</h3>${reqs.map(id=>`<div>${esc(label(id))} <button data-b="reset" data-id="${esc(id)}">🎲 สุ่มรหัส</button></div>`).join("")||"ไม่มี"}
-  <h3>👀 ดูมุมของเพื่อน</h3><select id="as"><option value="">เลือกชื่อ</option>${(D.students||[]).map(s=>`<option value="${esc(s.id)}">${esc(label(s.id))}</option>`).join("")}</select>
+  <h3>👀 ดูมุมของเพื่อน</h3><input id="as" placeholder="🔍 พิมพ์ชื่อ ชื่อเล่น หรือเลขที่" autocomplete="off"><div id="hits"></div>
   <h3>🕒 ประวัติเข้าชมล่าสุด</h3>${log}</div>`;
 }
-panel.onchange=e=>{if(e.target.id==="as"&&e.target.value){me=e.target.value;panel.remove();render()}};
+panel.oninput=e=>{
+  if(e.target.id!=="as")return;
+  const v=e.target.value.trim().toLowerCase();
+  const found=v?(D.students||[]).filter(x=>/^\d+$/.test(v)?String(x.n)===v:(x.name+" "+(window.nickOf?.(x.id)||"")).toLowerCase().includes(v)).slice(0,8):[];
+  panel.querySelector("#hits").innerHTML=found.map(x=>`<button data-b="see" data-id="${esc(x.id)}">${esc(label(x.id))}${window.nickOf?.(x.id)?" ("+esc(window.nickOf(x.id))+")":""}</button>`).join("")||(v?"ไม่พบชื่อ":"");
+};
 panel.onclick=async e=>{
   const a=e.target.dataset.b,id=e.target.dataset.id;
   if(a==="x")panel.remove();
+  if(a==="see"){me=id;panel.remove();render();return}
   if(a!=="reset")return;
   const p=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000);
   try{
