@@ -4,6 +4,7 @@ const PETS="🐱 🐶 🐰 🐻 🐼 🦊 🐯 🐨 🐸 🐵 🐧 🐥 🦄 �
 const COLORS=["#ffd6e7","#d6ecff","#dcf8d6","#fff0c2","#eadcff","#ffdfcc"];
 const THEMES={newyear:["🎆 ปีใหม่","#4527a0","#ad1457"],love:["💘 วาเลนไทน์","#ad1457","#ff6f91"],song:["💦 สงกรานต์","#0277bd","#00a896"],money:["💰 ทวงเงิน","#e65100","#c62828"],news:["📣 ประกาศ","#1e3a8a","#2563eb"]};
 let prof={},here=[],showOn=false,reps=[],stop=null,purged=false;
+window.nickOf=id=>prof[id]?.nick;
 
 document.head.insertAdjacentHTML("beforeend",`<style>
 header,.snow{display:none!important}
