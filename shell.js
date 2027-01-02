@@ -36,20 +36,42 @@ function listen(){
   let first=true;
   sub=(role?chats:chats.where("sid","==",me)).onSnapshot(q=>{
     const n=chat.length;chat=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at-b.at);
-    if(!first&&chat.length>n)window.sfx?.("ping");first=false;if(tab==="chat")paintChat();
+    if(!first&&chat.length>n)window.sfx?.("ping");first=false;if(tab==="chat")paintChat();else badges();
   },()=>{subKey=""});
 }
+const readAt=(()=>{try{return JSON.parse(localStorage.getItem("chatRead"))||{}}catch{return{}}})();
+const theirs=m=>m.from===(role?"u":"a");
+function unread(sid){
+  const mine=Math.max(0,...chat.filter(m=>m.sid===sid&&!theirs(m)).map(m=>m.at));
+  const since=Math.max(mine,readAt[sid]||0);
+  return chat.filter(m=>m.sid===sid&&theirs(m)&&m.at>since).length;
+}
+const dot=n=>n?`<em class="cnt">${n>99?"99+":n}</em>`:"";
+const reportCount=()=>+(document.querySelector("#rfab i")?.textContent||0);
+function badges(){
+  const ids=role?[...new Set(chat.map(m=>m.sid))]:me?[me]:[];
+  const n=ids.reduce((a,id)=>a+unread(id),0)+reportCount();
+  const b=nav.querySelector('[data-tab="chat"]');b.querySelector(".cnt")?.remove();b.insertAdjacentHTML("beforeend",dot(n));
+  const t=pg.querySelector('[data-s="ticket"]');if(t){t.querySelector(".cnt")?.remove();t.insertAdjacentHTML("beforeend",dot(reportCount()))}
+}
+const myName=()=>{const s=who(me);return s?(window.nickOf?.(s.id)||s.name):"เพื่อน"};
+const fill=t=>String(t??"").replace(/\{name\}/gi,()=>myName());
 function paintChat(){
   const draft=pg.querySelector("#say")?.value||"",sid=role?peer:me;
   let h=`<div class="box"><button class="wide" data-s="ticket">🚨 แจ้งปัญหา / ดูสถานะเรื่อง</button></div><div class="box">`;
   if(role&&!peer){
-    const ids=[...new Set([...chat].reverse().map(m=>m.sid))];
-    h+=`<h3>💬 ข้อความจากเพื่อน</h3>${ids.map(id=>`<button class="wide" data-peer="${esc(id)}">${esc(who(id)?.name||id)}<br><small>${esc([...chat].reverse().find(m=>m.sid===id).text.slice(0,40))}</small></button>`).join("")||"<p>ยังไม่มีข้อความ</p>"}</div>`;
+    const lastIn=id=>Math.max(0,...chat.filter(m=>m.sid===id&&theirs(m)).map(m=>m.at));
+    const ids=[...new Set(chat.map(m=>m.sid))].sort((a,b)=>lastIn(b)-lastIn(a));
+    h+=`<h3>💬 ข้อความจากเพื่อน</h3>${ids.map(id=>`<button class="wide" data-peer="${esc(id)}">${esc(who(id)?.name||id)}${dot(unread(id))}<br><small>${esc([...chat].reverse().find(m=>m.sid===id).text.slice(0,40))}</small></button>`).join("")||"<p>ยังไม่มีข้อความ</p>"}</div>`;
   }else if(!sid)h+="<p>เลือกชื่อของคุณที่หน้าแรกก่อนครับ</p></div>";
   else{
     h+=`${role?`<button data-peer="">⬅️ กลับ</button><b> ${esc(who(sid)?.name||"")}</b>`:"<h3>💬 คุยกับเหรัญญิก</h3>"}<div>${chat.filter(m=>m.sid===sid).map(m=>`<div class="msg ${(m.from==="a")===!!role?"mine":""}">${esc(m.text)}</div>`).join("")||"<p>ทักได้เลย 👋</p>"}</div><div class="row"><input id="say" maxlength="300" placeholder="พิมพ์ข้อความ" style="flex:1"><button class="main" data-s="send">ส่ง</button></div></div>`;
   }
-  pg.innerHTML=h;const s=pg.querySelector("#say");if(s){s.value=draft;s.onkeydown=e=>{if(e.key==="Enter")send()}}
+  if(tab==="chat"&&sid&&(!role||peer)){
+    readAt[sid]=Math.max(readAt[sid]||0,...chat.filter(m=>m.sid===sid).map(m=>m.at));
+    try{localStorage.setItem("chatRead",JSON.stringify(readAt))}catch{}
+  }
+  pg.innerHTML=h;badges();const s=pg.querySelector("#say");if(s){s.value=draft;s.onkeydown=e=>{if(e.key==="Enter")send()}}
 }
 function send(){
   const s=pg.querySelector("#say"),text=s.value.trim(),sid=role?peer:me;if(!text||!sid)return;
@@ -58,10 +80,12 @@ function send(){
 }
 function paintCards(){
   pg.innerHTML=(role?'<div class="box"><button class="wide main" data-s="new">✍️ เขียนการ์ดอวยพร</button></div>':'<div class="box"><button class="wide" data-s="login">🔑 ผู้จัดการ / ผู้ดูแล เข้าระบบเพื่อเขียน</button></div>')
-  +(cards.map(c=>{const l=LOOK[c.theme]||LOOK.news;return`<div class="greet" style="background:linear-gradient(135deg,${l[1]},${l[2]})"><i>${l[0]}</i><small>ถึง ${esc(c.to)}</small><h2>${esc(c.text)}</h2><small>จาก ${esc(c.by)}</small>${role?`<br><button data-s="del" data-id="${esc(c.id)}">🗑️ ลบ</button>`:""}</div>`}).join("")||'<div class="greet" style="background:linear-gradient(135deg,var(--t-a),var(--t-b))"><i>💌</i>ยังไม่มีการ์ด</div>');
+  +(cards.map(c=>{const l=LOOK[c.theme]||LOOK.news;return`<div class="greet" style="background:linear-gradient(135deg,${l[1]},${l[2]})"><i>${l[0]}</i><small>ถึง ${esc(fill(c.to))}</small><h2>${esc(fill(c.text))}</h2><small>จาก ${esc(fill(c.by))}</small>${role?`<br><button data-s="del" data-id="${esc(c.id)}">🗑️ ลบ</button>`:""}</div>`}).join("")||'<div class="greet" style="background:linear-gradient(135deg,var(--t-a),var(--t-b))"><i>💌</i>ยังไม่มีการ์ด</div>');
 }
 deck.onSnapshot(q=>{cards=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);if(tab==="card")paintCards()},()=>{});
 
+document.head.insertAdjacentHTML("beforeend",`<style>.cnt{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:99px;background:#e5383b;color:#fff;font:800 .8rem/22px sans-serif;font-style:normal;animation:beat 1.2s infinite}#nav button{position:relative}#nav .cnt{position:absolute;top:0;right:12%}</style>`);
+new MutationObserver(badges).observe(document.getElementById("rfab"),{childList:true});
 const GEAR='<svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" style="pointer-events:none;display:block"><circle cx="16" cy="16" r="11" stroke-width="5" stroke-dasharray="4.32 4.32"/><circle cx="16" cy="16" r="7.5" stroke-width="4"/></svg>';
 document.head.insertAdjacentHTML("beforeend",`<style>
 [aria-label="ตั้งค่า"]{display:flex!important;align-items:center;justify-content:center;padding:0!important;color:#4a2196}[aria-label="ตั้งค่า"] svg{transition:transform .4s}
@@ -98,7 +122,11 @@ function swipe(all,p){
 }
 window.onAppRender(()=>{
   const mg=document.querySelector(".mg b");if(mg)mg.innerHTML=GEAR;
-  if(!D)return;const app=document.getElementById("app");listen();
+  if(!D)return;const app=document.getElementById("app");listen();badges();
+  app.querySelectorAll(":scope>.note").forEach(x=>{
+    x.innerHTML=x.innerHTML.replace(/\{name\}/gi,()=>esc(myName()));
+    if(role==="m")x.insertAdjacentHTML("beforeend",'<br><button data-s="noteedit">✏️ แก้ประกาศ</button> <button data-s="notedel">🗑️ ลบประกาศ</button>');
+  });
   av.innerHTML=who(me)?app.querySelector(".big .av")?.outerHTML||av.innerHTML:"🙂";
   const own=tab==="home"||tab==="proj";app.style.display=own?"":"none";pg.style.display=own?"none":"";
   nav.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
@@ -127,6 +155,8 @@ document.addEventListener("click",e=>{
     const v=t==="chat"||t==="card"?pg:document.getElementById("app");v.classList.remove("slide");void v.offsetWidth;v.classList.add("slide");return scrollTo(0,0)}
   if(proj){pid=proj;q="";flt="all";return render()}
   if(pr!==undefined){peer=pr;return paintChat()}
+  if(s==="noteedit"&&role==="m")form("แก้ประกาศ",[["ข้อความ","text",D.card?.text||""]],text=>{D.card={theme:D.card?.theme||"news",text};save()});
+  if(s==="notedel"&&role==="m")ask("ลบประกาศนี้?").then(y=>{if(y){D.card={theme:"news",text:""};save()}});
   if(s==="ticket")document.getElementById("rfab")?.click();
   if(s==="send")send();
   if(s==="login")document.querySelector('[aria-label="ตั้งค่า"]')?.click();
