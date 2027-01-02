@@ -125,9 +125,10 @@ window.onAppRender(()=>{
   if(!D)return;const app=document.getElementById("app");listen();badges();
   app.querySelectorAll(":scope>.note").forEach(x=>{
     x.innerHTML=x.innerHTML.replace(/\{name\}/gi,()=>esc(myName()));
-    if(role==="m")x.insertAdjacentHTML("beforeend",'<br><button data-s="noteedit">✏️ แก้ประกาศ</button> <button data-s="notedel">🗑️ ลบประกาศ</button>');
+    if(role==="m")x.insertAdjacentHTML("beforeend",'<br><button data-x="card">✏️ แก้ประกาศ</button> <button data-s="notedel">🗑️ ลบประกาศ</button>');
   });
   av.innerHTML=who(me)?app.querySelector(".big .av")?.outerHTML||av.innerHTML:"🙂";
+  if(tab==="home"&&role==="m"&&!app.querySelector(":scope>.note"))app.insertAdjacentHTML("afterbegin",'<div class="box note-new"><button class="wide main" data-x="card">📣 เขียนประกาศหน้าแรก</button></div>');
   const own=tab==="home"||tab==="proj";app.style.display=own?"":"none";pg.style.display=own?"none":"";
   nav.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
   if(!own)return;
@@ -135,7 +136,7 @@ window.onAppRender(()=>{
   [...app.children].forEach(x=>{
     if(x===all)after=true;
     if(x.matches(".onl,.onlist"))return;
-    const login=!!x.querySelector("#name"),home=x.matches(".big,.gold,.note,[data-k='qr']")||login;
+    const login=!!x.querySelector("#name"),home=x.matches(".big,.gold,.note,.note-new,[data-k='qr']")||login;
     x.style.display=(tab==="home"?home&&!after:x===all||after)?"":"none";
     if(login&&tab==="proj")x.style.display="";
   });
@@ -155,7 +156,6 @@ document.addEventListener("click",e=>{
     const v=t==="chat"||t==="card"?pg:document.getElementById("app");v.classList.remove("slide");void v.offsetWidth;v.classList.add("slide");return scrollTo(0,0)}
   if(proj){pid=proj;q="";flt="all";return render()}
   if(pr!==undefined){peer=pr;return paintChat()}
-  if(s==="noteedit"&&role==="m")form("แก้ประกาศ",[["ข้อความ","text",D.card?.text||""]],text=>{D.card={theme:D.card?.theme||"news",text};save()});
   if(s==="notedel"&&role==="m")ask("ลบประกาศนี้?").then(y=>{if(y){D.card={theme:"news",text:""};save()}});
   if(s==="ticket")document.getElementById("rfab")?.click();
   if(s==="send")send();
