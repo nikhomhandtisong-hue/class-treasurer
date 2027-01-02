@@ -55,7 +55,7 @@ function paint(){
     const s=D.students.find(o=>o.id===u.sid),name=s?(prof[s.id]?.nick||s.name):"ยังไม่ได้เลือกชื่อ";
     return`<div class="tx">${s?avatar(s.id):"👤 "}<b>${esc(name)}</b> <small>${u.role==="m"?"👑 ผู้จัดการ":u.role==="s"?"🧝 ผู้ดูแล":"🙂 ผู้ชม"}${u.cid===cid?" (คุณ)":""}</small></div>`}).join("")||"กำลังเชื่อมต่อ…"}</div>`;
   const n=D.card;
-  if(n?.text){const t=THEMES[n.theme]||THEMES.news;top+=`<div class="note" style="background:linear-gradient(135deg,${t[1]},${t[2]})"><small>${t[0]}</small><br>${esc(n.text)}</div>`}
+  if(n?.text){const t=THEMES[n.theme]||THEMES.news;top+=`<div class="note" style="background:linear-gradient(135deg,${t[1]},${t[2]})"><small>${esc(n.title||t[0])}</small><br>${esc(n.text)}</div>`}
   if(role&&reps.length)top+=`<details class="box" open><summary>🔴 แจ้งปัญหา ${reps.length} เรื่อง</summary>${reps.map(r=>`<div class="tx"><b>${esc(r.from)}</b>: ${esc(r.text)} <button data-x="done" data-id="${esc(r.id)}">✅ แก้แล้ว</button></div>`).join("")}</details>`;
   const s=D.students.find(o=>o.id===me);
   if(s){
@@ -95,7 +95,10 @@ document.addEventListener("click",async e=>{
   if(a==="pet")setProfile({img:PETS[Math.random()*PETS.length|0]});
   if(a==="nick")form("ตั้งชื่อเล่น",[["ชื่อเล่น","text",prof[me]?.nick||""]],n=>setProfile({nick:n.slice(0,20)}));
   if(a==="done"&&role&&await ask("ปิดเรื่องนี้?"))reports.doc(e.target.dataset.id).delete();
-  if(a==="card"&&role==="m")form("การ์ดประกาศ",[["ธีม",Object.entries(THEMES).map(([k,v])=>[k,v[0]])],["ข้อความ (ใส่ - เพื่อปิดประกาศ)","text",D.card?.text||""]],(theme,text)=>{D.card={theme,text:text==="-"?"":text};save()});
+  if(a==="card"&&role==="m"){
+    const old=D.card||{},list=Object.entries(THEMES).map(([k,v])=>[k,v[0]]).sort((x,y)=>(y[0]===(old.theme||"news"))-(x[0]===(old.theme||"news")));
+    form("ประกาศหน้าแรก",[["สีประกาศ",list],["หัวข้อ","text",old.title||"📣 ประกาศ"],["ข้อความ","text",old.text||""]],(theme,title,text)=>{D.card={theme,title:title.trim(),text:text.trim()};save()});
+  }
 });
 
 const fab=document.createElement("button");fab.id="fab";fab.textContent="🚨 แจ้ง";document.body.appendChild(fab);
